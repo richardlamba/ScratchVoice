@@ -86,7 +86,7 @@ const MODES: Array<{ id: AppMode; label: string; icon: typeof StickyNote; hint: 
 function ScratchVoiceApp() {
   const [screen, setScreen] = useState<ScreenView>("home");
   const [mode, setMode] = useState<AppMode>("split");
-  const [language, setLanguage] = useState<LanguageKey>("hinglish");
+  const [language, setLanguage] = useState<LanguageKey>("english");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [demoModeOnly, setDemoModeOnly] = useState(false);
 
