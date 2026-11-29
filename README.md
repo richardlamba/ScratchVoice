@@ -49,7 +49,9 @@ This is a prototype. Speech quality for Hinglish, accents and noisy places varie
 This project was built during the hackathon with AI-assisted tools, directed and edited by the author.
 
 ## Offline voice note
-Offline voice downloads a speech model from the internet the first time, then works on the device. If you see "Offline voice could not start", turn the Offline voice switch off and use Chrome's normal voice recognition, or run it through Docker, which prepares the speech runtime file during the build.
+ScratchVoice uses on-device Whisper Base transcription for microphone input; it does not fall back to browser or cloud speech recognition. The first voice-model download requires an internet connection. After the model and runtime files are cached, transcription runs locally. Choose **English** for Indian English speech; choose Hindi, Bengali, or Hinglish only when you are actually speaking those languages. The first download and model size can take time, and recognition speed depends on the device.
+
+If offline voice cannot start, open the app in a standalone Chrome or Safari tab, allow microphone access, connect once to download the model, and use **Download voice files** before going offline. Docker prepares the ONNX runtime file during the build; the speech model itself is cached by the browser after its first download.
 
 ## Microphone troubleshooting
 - Use Chrome on Android or desktop, on `localhost` or HTTPS.
