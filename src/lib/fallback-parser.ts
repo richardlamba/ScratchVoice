@@ -75,7 +75,7 @@ function extractRawSplitExpenses(transcript: string): Array<{ person: string; it
   for (const rawClause of clauses) {
     // Ignore conversational hesitation at the start of a clause without changing
     // the original transcript shown to the user.
-    const clause = rawClause.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\\b[\\s,]*)+/i, "").trim();
+    const clause = rawClause.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
     if (!clause) continue;
     const amountMatch = clause.match(/(?:₹|rs\.?|rupees?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
     if (!amountMatch?.[1]) continue;
@@ -85,7 +85,7 @@ function extractRawSplitExpenses(transcript: string): Array<{ person: string; it
     // Pattern A: "Rahul ne cab ke 800 diye" / "Rahul paid 800 for the cab" / "Priya got the snacks for 400"
     const words = clause.split(/\s+/);
     const firstWord = words[0]?.replace(/[^a-zA-Z\u0900-\u097F\u0980-\u09FF]/g, "") ?? "";
-    if (!firstWord || /^\\d+$/.test(firstWord) || /^(?:um+|uh+|erm+|hmm+|ah+)$/i.test(firstWord)) continue;
+    if (!firstWord || /^\d+$/.test(firstWord) || /^(?:um+|uh+|erm+|hmm+|ah+)$/i.test(firstWord)) continue;
     const person = normalizePersonName(firstWord);
 
     let item = "Expense";
@@ -250,18 +250,18 @@ export function fallbackParseNotes(transcript: string): NotesData {
   let todoIdx = 0;
   for (const rawSentence of sentences) {
     // Clean hesitation only in the final parsed result; the saved transcript remains verbatim.
-    const s = rawSentence.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\\b[\\s,]*)+/i, "").trim();
+    const s = rawSentence.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
     if (!s) continue;
 
     // Intent-led tasks such as "I have to go to the park tomorrow" and
     // "Remind me to call Priya this evening".
-    const intentMatch = s.match(/^(?:i\\s+(?:have\\s+to|need\\s+to|should|must|want\\s+to)|we\\s+(?:have\\s+to|need\\s+to|should)|remind\\s+me\\s+to|dont\\s+forget\\s+to|don't\\s+forget\\s+to)\\s+(.+)$/i);
+    const intentMatch = s.match(/^(?:i\s+(?:have\s+to|need\s+to|should|must|want\s+to)|we\s+(?:have\s+to|need\s+to|should)|remind\s+me\s+to|dont\s+forget\s+to|don't\s+forget\s+to)\s+(.+)$/i);
     if (intentMatch?.[1]) {
       let task = intentMatch[1].trim().replace(/[.!?]+$/, "");
-      const timingMatch = task.match(/\\s+(tomorrow|today|tonight|this\\s+(?:morning|afternoon|evening)|in\\s+the\\s+(?:morning|afternoon|evening)|in\\s+(?:morning|afternoon|evening))$/i);
+      const timingMatch = task.match(/\s+(tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|in\s+the\s+(?:morning|afternoon|evening)|in\s+(?:morning|afternoon|evening))$/i);
       const timing = timingMatch?.[1];
       if (timingMatch) task = task.slice(0, timingMatch.index).trim();
-      task = task.replace(/^(?:to\\s+)?/i, "").replace(/\\s+/g, " ");
+      task = task.replace(/^(?:to\s+)?/i, "").replace(/\s+/g, " ");
       if (task) {
         const normalizedTask = task.charAt(0).toUpperCase() + task.slice(1);
         todos.push({
