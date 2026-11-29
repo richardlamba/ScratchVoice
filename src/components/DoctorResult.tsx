@@ -36,7 +36,11 @@ export function DoctorResult({
   const catalogMedicines = [...new Set([...SAMPLE_MEDICINES, ...Object.keys(clinicPrices)])].sort((a, b) => a.localeCompare(b));
 
   const pricing = calculateMedicinesPrice(data.medicines, clinicPrices);
-  const unconfirmedCount = data.medicines.filter((m) => m.needsConfirmation && !m.confirmed).length;
+  const unconfirmedCount = data.medicines.filter((m) => {
+    const localMatch = matchMedicineName(m.spokenName, catalogMedicines);
+    const hasSuggestions = localMatch.candidates.some((name) => name.toLowerCase() !== m.spokenName.toLowerCase());
+    return (m.needsConfirmation && !m.confirmed) || hasSuggestions;
+  }).length;
 
   const confirmMedicine = (id: string, chosenName: string) => {
     onChange({
