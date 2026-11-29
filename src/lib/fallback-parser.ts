@@ -197,7 +197,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
     const doseMatch = s.match(dosePattern);
     const looksLikeMed =
       Boolean(matchedSample) ||
-      /(?:twice|thrice|once|\d+\s*times|bd|od|tds|after food|before food|\d+\s*(?:mg|ml|mcg))/i.test(lower);
+      /(?:twice|thrice|once|\d+\s*times|bd|od|tds|every day|every morning|daily|morning|evening|after food|before food|\d+\s*(?:mg|ml|mcg))/i.test(lower);
 
     if (looksLikeMed && (matchedSample || doseMatch)) {
       const spokenName = matchedSample ?? doseMatch?.[1] ?? s.split(/\s+/)[0] ?? "";
