@@ -191,8 +191,14 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
         fail(name === "NotAllowedError" ? "Microphone access was blocked. Allow it in site settings or open the app in a new tab." : name === "NotFoundError" ? "No microphone was found on this device." : "Offline voice could not start. Download voice files while connected and try again.");
       }
     };
-    if (offlineEnabled || !navigator.onLine || !getSpeechRecognitionCtor()) {
+    // Offline transcription is an explicit user choice. Do not infer that the
+    // browser's online recognition service is unavailable from navigator.onLine.
+    if (offlineEnabled) {
       void startLocal();
+      return true;
+    }
+    if (!getSpeechRecognitionCtor()) {
+      fail("Online speech recognition is not supported by this browser. Use Chrome or Edge, or switch to offline mode.");
       return true;
     }
     const launchBrowser = async () => {
@@ -207,7 +213,10 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
       if (!active()) return;
       cancelTimers();
       const Ctor = getSpeechRecognitionCtor();
-      if (!Ctor) { void startLocal(); return; }
+      if (!Ctor) {
+        fail("Online speech recognition is not supported by this browser. Switch to offline mode if you want to use Whisper.");
+        return;
+      }
       const rec = new Ctor();
       recognitionRef.current = rec;
       rec.lang = speechLang;
@@ -217,14 +226,22 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
       const current = () => recognitionRef.current === rec && active();
       const launch = () => {
         setIsStarting(true);
-        watchdog.current = setTimeout(() => { if (current()) void startLocal(); }, 4000);
-        try { rec.start(); } catch { void startLocal(); }
+        setStatus("Connecting to your browser's online speech service…");
+        watchdog.current = setTimeout(() => {
+          if (current()) fail("Online speech recognition did not start. Check browser microphone permissions and the recognition service, then retry or choose offline mode.");
+        }, 12000);
+        try {
+          rec.start();
+        } catch {
+          fail("The browser could not start online speech recognition. Retry, or choose offline mode.");
+        }
       };
       rec.onstart = () => {
         if (!current()) return;
         cancelTimers();
         setIsStarting(false);
         setIsListening(true);
+        setStatus("Listening with online speech recognition");
       };
       rec.onresult = (event) => {
         if (!current()) return;
@@ -245,8 +262,15 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
       };
       rec.onerror = (event) => {
         if (!current() || event.error === "no-speech") return;
-        if (["network", "service-not-allowed"].includes(event.error)) { void startLocal(); return; }
-        fail(event.error === "not-allowed" ? "Microphone access was blocked. Allow the microphone in your browser’s site settings, then tap the mic again." : `Recording stopped (${event.error}). Tap the mic to try again.`);
+        if (event.error === "network") {
+          fail("The browser's online speech service reported a network error. Your internet may still work; retry, or switch to offline mode.");
+          return;
+        }
+        if (event.error === "service-not-allowed") {
+          fail("The browser's online speech service is unavailable or blocked. Try Chrome/Edge or switch to offline mode.");
+          return;
+        }
+        fail(event.error === "not-allowed" ? "Microphone access was blocked. Allow the microphone in your browser’s site settings, then tap the mic again." : `Online recording stopped (${event.error}). Tap the mic to retry, or choose offline mode.`);
       };
       rec.onend = () => {
         if (!current()) return;

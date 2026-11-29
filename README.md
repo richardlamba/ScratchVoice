@@ -49,12 +49,12 @@ This is a prototype. Speech quality for Hinglish, accents and noisy places varie
 This project was built during the hackathon with AI-assisted tools, directed and edited by the author.
 
 ## Speech recognition
-ScratchVoice defaults to online-first browser speech recognition when the browser provides the Web Speech API. Browser support and recognition quality vary, and some browser implementations send audio to an online recognition service. If the browser recognition service is unavailable or reports a network/service error, ScratchVoice can fall back to on-device Whisper Base. You can also switch to offline mode manually. Choose **English** for Indian English speech; choose Hindi, Bengali, or Hinglish only when you are actually speaking those languages. The offline model must be downloaded once while connected, and speed depends on the device.
+ScratchVoice defaults to online-first browser speech recognition when the browser provides the Web Speech API. Browser support and recognition quality vary, and some browser implementations send audio to an online recognition service. If the browser recognition service is unavailable or reports a network/service error, ScratchVoice shows a clear error and keeps online mode selected; it does not silently switch. Choose offline mode manually to use on-device Whisper Base. Choose **English** for Indian English speech; choose Hindi, Bengali, or Hinglish only when you are actually speaking those languages. The offline model must be downloaded once while connected, and speed depends on the device.
 
 If offline voice cannot start, open the app in a standalone Chrome or Safari tab, allow microphone access, connect once to download the model, and use **Download voice files** before going offline. Docker prepares the ONNX runtime file during the build; the speech model itself is cached by the browser after its first download.
 
 ## Microphone troubleshooting
 - Use Chrome on Android or desktop, on `localhost` or HTTPS.
 - Allow the microphone for the site (lock icon > Site settings).
-- Online browser speech recognition needs internet and browser support. Switch to offline mode to transcribe on the device instead; download the model first.
+- Online browser speech recognition needs browser support and an available recognition service. A service/network error is shown instead of silently switching modes. Switch to offline mode to transcribe on the device; download the model first.
 - It won't work inside an embedded preview. Open it in its own tab.
