@@ -7,7 +7,7 @@ A voice scratchpad that understands speech in Hindi, Hinglish, Bengali or Englis
 | Mode | What it does |
 |---|---|
 | **Split** | Who paid what, who owes whom with the fewest payments, per-item shares, read aloud ("Who owes what?") |
-| **Doctor** | Symptoms, advice, a medicine table and follow-up. Records only what is said. Unclear medicines must be confirmed before saving. Optional clinic price list |
+| **Doctor** | Symptoms, advice, a medicine table and follow-up. Unclear medicine names can be compared with a locally maintained clinic list and must be reviewed. Optional clinic price list |
 | **Notes** | Clean notes and checkable to-dos, with names attached to tasks |
 
 Also: Background Voice recording, a custom keyboard shortcut, shake to record, an installable home-screen app with a Quick Record shortcut, online-first browser speech recognition with an optional on-device Whisper fallback, saved items, and light/dark mode.
@@ -41,6 +41,10 @@ public/                   icons, manifest, offline speech runtime
 docs/PROJECT_REPORT.md    full project report
 docs/                     idea, impact and builder prompt
 ```
+
+## Local medicine vocabulary
+
+In Doctor mode, open **Clinic Price List** to add medicine names from your clinic's existing records. Names and prices are stored in this browser's local storage and can be used as suggestions for approximate transcript matches. No additional API key or cloud medicine database is required. Suggestions are not medical verification: always check the original spoken words, medicine, strength and dose with a qualified professional. The prototype does not automatically import names from uploaded bills.
 
 ## Honest status
 This is a prototype. Speech quality for Hinglish, accents and noisy places varies, and the transcript is always editable. Doctor mode is a prototype and is **not for real patient data**. Sign-in, cloud storage and a native app for true background use are planned for the finale.
