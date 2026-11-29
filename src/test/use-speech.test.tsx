@@ -146,4 +146,4 @@ describe("offline-only recognition mode", () => {
     expect(result.current.isListening).toBe(true);
   });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
