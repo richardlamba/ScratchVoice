@@ -21,7 +21,7 @@ export function OfflineVoiceControl({ enabled, ready, preparing, busy, status, e
         </div>
       </div>
       <p role="status" className="break-words text-xs text-muted-foreground">
-        {preparing ? status : ready ? 'Voice files ready · audio stays on this device' : 'One online download (about 120 MB). Stop recording to transcribe; slower on older phones.'}
+        {preparing ? status : ready ? 'Voice files ready · audio stays on this device' : 'Downloads the multilingual Whisper model once while online. The first download is larger and transcription may be slower on older phones.'}
       </p>
       {error && <p role="alert" className="break-words text-xs text-destructive">{error}</p>}
     </section>

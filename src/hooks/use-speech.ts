@@ -102,7 +102,7 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
 
   useEffect(() => {
     setSupported(getSpeechRecognitionCtor() !== null || !!navigator.mediaDevices?.getUserMedia);
-    setOfflineEnabled(localStorage.getItem("scratchvoice-offline-voice") === "1");
+    setOfflineEnabled(localStorage.getItem("scratchvoice-offline-voice") === "1" || offlineLang === "auto");
     return () => {
       generation.current += 1;
       wantedRef.current = false;
