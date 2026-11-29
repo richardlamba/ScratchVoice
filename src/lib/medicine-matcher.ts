@@ -84,8 +84,15 @@ export function matchMedicineName(spoken: string, medicineCatalog: string[] = SA
   const best = scored[0];
   const second = scored[1];
 
-  if (best && best.similarity >= 0.78 && (!second || best.similarity - second.similarity >= 0.12)) {
-    return { matchedName: best.name, needsConfirmation: true, candidates: [best.name] };
+  const hasCloseConfusable = Boolean(best && CONFUSABLE_PAIRS.some((pair) =>
+    pair.includes(best.name) && scored.some((candidate) =>
+      candidate.name !== best.name && pair.includes(candidate.name) && candidate.similarity >= 0.45,
+    ),
+  ));
+
+  // Correct clear spelling/transcription errors automatically, but keep lookalike medicines for review.
+  if (best && best.similarity >= 0.72 && (!second || best.similarity - second.similarity >= 0.12) && !hasCloseConfusable) {
+    return { matchedName: best.name, needsConfirmation: false, candidates: [best.name] };
   }
 
   const closeCandidates = scored.filter((s) => s.similarity >= 0.4).slice(0, 3).map((s) => s.name);
