@@ -227,9 +227,7 @@ export function DoctorResult({
                   </TableHeader>
                   <TableBody>
                     {data.medicines.map((med) => {
-                      const localMatch = matchMedicineName(med.spokenName, catalogMedicines);
-                      const suggestions = localMatch.candidates.filter((name) => name.toLowerCase() !== med.spokenName.toLowerCase());
-                      const flagged = (med.needsConfirmation && !med.confirmed) || suggestions.length > 0;
+                      const flagged = med.needsConfirmation && !med.confirmed;
                       return (
                         <TableRow
                           key={med.id}
