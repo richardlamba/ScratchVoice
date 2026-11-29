@@ -25,7 +25,7 @@ export function OfflineVoiceControl({ enabled, ready, preparing, busy, status, e
       <p role="status" className="break-words text-xs text-muted-foreground">
         {preparing ? status : enabled
           ? ready ? 'Whisper Base is ready. Microphone audio is transcribed on this device.' : 'Offline mode needs a one-time model download while connected.'
-          : 'Uses your browser’s online speech-recognition service when available. If it is unavailable, ScratchVoice can fall back to offline Whisper after its model is downloaded.'}
+          : 'Uses your browser’s online speech-recognition service. If it fails or is unavailable, ScratchVoice shows an error instead of silently switching. Choose offline mode to use Whisper on this device.'}
       </p>
       {error && <p role="alert" className="break-words text-xs text-destructive">{error}</p>}
     </section>
