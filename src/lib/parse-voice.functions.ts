@@ -165,6 +165,13 @@ function buildSystemPrompt(mode: AppMode, language: LanguageKey, existingPeople:
       "NEVER suggest, invent, change, or recommend any medicine, dose, frequency, timing, or duration that was not spoken. Leave unmentioned fields as empty strings.",
       langNote,
       `Known sample medicines (keep spokenName close to what was said so the app can flag uncertain matches): ${SAMPLE_MEDICINES.join(", ")}.`,
+      "Extract every explicitly mentioned medicine, including short names such as ORS. Treat each medicine instruction as its own medicines array item, even when some or all details are spoken before the medicine name.",
+      "ORDER DOES NOT MATTER: identify medicine names and independently collect the dose/strength, frequency, timing, and duration from the surrounding spoken phrase. Do not expect a fixed sequence or template.",
+      "A dose may come before or after the medicine name (e.g. '500 mg Paracetamol' or 'Paracetamol 500 mg'). Timing and duration may also appear in any order (e.g. 'after food, for 3 days, Paracetamol 500').",
+      "For multiple medicines in one utterance, create one separate medicines item per medicine. Attach each instruction detail to the medicine it is clearly associated with; do not copy a detail to another medicine. If the association is unclear, leave that field empty rather than guessing.",
+      "Extract a medicine even if only its name is spoken. Missing details must be empty strings. Never invent or infer a dose, frequency, timing, duration, diagnosis, or treatment.",
+      "Keep symptom statements in symptoms and general care instructions in advice. Do not classify a medicine instruction as a symptom or general advice.",
+      "Examples: 'Paracetamol 500 for 3 days after food' => Paracetamol / dose 500 / duration 3 days / timing after food. 'ORS every day morning' => ORS / frequency every day / timing morning. 'After food, 500 mg Paracetamol for three days; morning, ORS every day' => two separate medicine items with their own details.",
     ].join(" ");
   }
   return [
