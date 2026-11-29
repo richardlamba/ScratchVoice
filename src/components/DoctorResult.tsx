@@ -256,7 +256,7 @@ export function DoctorResult({
                               <div className="space-y-1.5">
                                 <div>{med.matchedName}</div>
                                 {med.spokenName.toLowerCase() !== med.matchedName.toLowerCase() && (
-                                  <p className="text-xs font-normal text-muted-foreground">Auto-corrected from &ldquo;{med.spokenName}&rdquo; — review the original wording.</p>
+                                  <p className="text-xs font-normal text-muted-foreground">Auto-corrected from &ldquo;{med.spokenName}&rdquo; — verify before use.</p>
                                 )}
                                 {flagged && (
                                   <div className="space-y-1">
