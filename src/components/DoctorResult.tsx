@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { calculateMedicinesPrice } from "@/lib/medicine-matcher";
+import { calculateMedicinesPrice, matchMedicineName } from "@/lib/medicine-matcher";
 import { formatRupees } from "@/lib/split-math";
 import {
   SAMPLE_MEDICINES,
@@ -32,6 +32,8 @@ export function DoctorResult({
 }: DoctorResultProps) {
   const [showPrices, setShowPrices] = useState(false);
   const [draftPrices, setDraftPrices] = useState<ClinicPriceList>(clinicPrices);
+  const [newMedicineName, setNewMedicineName] = useState("");
+  const catalogMedicines = [...new Set([...SAMPLE_MEDICINES, ...Object.keys(clinicPrices)])].sort((a, b) => a.localeCompare(b));
 
   const pricing = calculateMedicinesPrice(data.medicines, clinicPrices);
   const unconfirmedCount = data.medicines.filter((m) => m.needsConfirmation && !m.confirmed).length;
@@ -57,7 +59,7 @@ export function DoctorResult({
   };
 
   const addMedicine = () => {
-    const firstMed = SAMPLE_MEDICINES[0] ?? "Paracetamol";
+    const firstMed = catalogMedicines[0] ?? "Paracetamol";
     onChange({
       ...data,
       medicines: [
@@ -123,7 +125,7 @@ export function DoctorResult({
                 </Button>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-56 overflow-y-auto pr-1">
-                {SAMPLE_MEDICINES.map((med) => (
+                {catalogMedicines.map((med) => (
                   <label key={med} className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium">{med}</span>
                     <Input
@@ -143,6 +145,16 @@ export function DoctorResult({
                   </label>
                 ))}
               </div>
+              <div className="flex flex-wrap gap-2 border-t pt-3">
+                <Input value={newMedicineName} onChange={(e) => setNewMedicineName(e.target.value)} placeholder="Add medicine name from local records" aria-label="New local medicine name" className="min-w-0 flex-1" />
+                <Button type="button" variant="secondary" size="sm" disabled={!newMedicineName.trim() || catalogMedicines.some((name) => name.toLowerCase() === newMedicineName.trim().toLowerCase())} onClick={() => {
+                  const name = newMedicineName.trim();
+                  if (!name) return;
+                  setDraftPrices((prev) => ({ ...prev, [name]: 0 }));
+                  setNewMedicineName("");
+                }}>Add name</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Names are stored locally with this clinic's price list. A price is optional.</p>
             </div>
           )}
 
@@ -225,7 +237,9 @@ export function DoctorResult({
                   </TableHeader>
                   <TableBody>
                     {data.medicines.map((med) => {
-                      const flagged = med.needsConfirmation && !med.confirmed;
+                      const localMatch = matchMedicineName(med.spokenName, catalogMedicines);
+                      const suggestions = localMatch.candidates.filter((name) => name.toLowerCase() !== med.spokenName.toLowerCase());
+                      const flagged = (med.needsConfirmation && !med.confirmed) || suggestions.length > 0;
                       return (
                         <TableRow
                           key={med.id}
@@ -234,7 +248,7 @@ export function DoctorResult({
                           <TableCell className="font-medium align-top">
                             {isEditing ? (
                               <Select
-                                value={SAMPLE_MEDICINES.includes(med.matchedName) ? med.matchedName : ""}
+                                value={catalogMedicines.includes(med.matchedName) ? med.matchedName : ""}
                                 onValueChange={(v) =>
                                   updateMedicine(med.id, { matchedName: v, needsConfirmation: false, confirmed: true })
                                 }
@@ -243,7 +257,7 @@ export function DoctorResult({
                                   <SelectValue placeholder={med.matchedName || "Pick medicine"} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {SAMPLE_MEDICINES.map((name) => (
+                                  {catalogMedicines.map((name) => (
                                     <SelectItem key={name} value={name}>
                                       {name}
                                     </SelectItem>
@@ -252,14 +266,14 @@ export function DoctorResult({
                               </Select>
                             ) : (
                               <div className="space-y-1.5">
-                                <div>{med.matchedName}</div>
+                                <div>{flagged ? med.spokenName : med.matchedName}</div>
                                 {flagged && (
                                   <div className="space-y-1">
                                     <p className="text-xs font-normal">
                                       Heard &ldquo;{med.spokenName}&rdquo; — confirm:
                                     </p>
                                     <div className="flex flex-wrap gap-1">
-                                      {med.candidates.map((cand) => (
+                                      {[...new Set([...suggestions, ...med.candidates])].map((cand) => (
                                         <Button
                                           key={cand}
                                           type="button"
