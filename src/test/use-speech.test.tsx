@@ -84,27 +84,23 @@ describe('offline microphone lifecycle', () => {
     expect(result.current.isTranscribing).toBe(false);
   });
 
-  it('switches to local capture on browser network failure', async () => {
+  it('uses local capture even when the device is online', async () => {
     audioInput(true);
     const { result } = renderHook(() => useSpeechRecognition('en-IN'));
     await act(async () => { result.current.start(); });
-    const rec = latest();
-    await act(async () => { rec.onerror?.({ error: 'network' }); });
+    expect(Recognition.instances).toHaveLength(0);
     expect(localEngine.prepare).toHaveBeenCalledOnce();
-    expect(rec.stop).toHaveBeenCalledOnce();
     expect(result.current.offlineEnabled).toBe(true);
     expect(result.current.isListening).toBe(true);
   });
 
-  it('recovers from a missing onstart after four seconds', async () => {
+  it('does not wait for browser speech startup because recognition is offline-only', async () => {
     audioInput(true);
     const { result } = renderHook(() => useSpeechRecognition('en-IN'));
     await act(async () => { result.current.start(); });
-    await act(async () => { vi.advanceTimersByTime(3999); });
-    expect(localEngine.prepare).not.toHaveBeenCalled();
-    await act(async () => { vi.advanceTimersByTime(1); });
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(Recognition.instances).toHaveLength(0);
     expect(localEngine.prepare).toHaveBeenCalledOnce();
-    expect(result.current.isStarting).toBe(false);
     expect(result.current.isListening).toBe(true);
   });
 
@@ -140,58 +136,14 @@ describe('offline microphone lifecycle', () => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-describe("microphone lifecycle", () => {
-  it('retains the last visible interim words when stopping browser recording', async () => {
-    const { result } = renderHook(() => useSpeechRecognition('en-IN'));
-    act(() => { result.current.start('remember'); latest().onstart?.(); });
-    act(() => { latest().onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: 'buy milk' } }] }); });
-    let text = '';
-    await act(async () => { text = await result.current.stop(); });
-    expect(text).toBe('remember buy milk');
-    expect(result.current.interim).toBe('');
-  });
-  it("only reports listening after the browser starts and captures spoken text", () => {
-    const { result } = renderHook(() => useSpeechRecognition("hi-IN"));
-    act(() => { result.current.start(); });
-    expect(result.current.isStarting).toBe(true);
-    expect(result.current.isListening).toBe(false);
-    expect(latest().lang).toBe("hi-IN");
-    act(() => { latest().onstart?.(); latest().onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: "buy milk" } }] }); });
+describe("offline-only recognition mode", () => {
+  it("never starts the browser SpeechRecognition API", async () => {
+    audioInput(true);
+    const { result } = renderHook(() => useSpeechRecognition("en-IN"));
+    await act(async () => { result.current.start(); });
+    expect(Recognition.instances).toHaveLength(0);
+    expect(result.current.offlineEnabled).toBe(true);
     expect(result.current.isListening).toBe(true);
-    expect(result.current.transcript).toBe("buy milk");
-  });
-  it("retries silent timeout but does not restart after Stop", () => {
-    const { result } = renderHook(() => useSpeechRecognition("en-IN"));
-    act(() => { result.current.start(); });
-    const rec = latest();
-    act(() => { rec.onerror?.({ error: "no-speech" }); rec.onend?.(); vi.advanceTimersByTime(300); });
-    expect(rec.start).toHaveBeenCalledTimes(2);
-    act(() => { result.current.stop(); rec.onend?.(); vi.advanceTimersByTime(1000); });
-    expect(rec.start).toHaveBeenCalledTimes(2);
-    expect(result.current.isStarting).toBe(false);
-  });
-  it("does not silently loop on blocked permissions", () => {
-    const { result } = renderHook(() => useSpeechRecognition("en-IN"));
-    act(() => { result.current.start(); });
-    const rec = latest();
-    act(() => { rec.onerror?.({ error: "not-allowed" }); rec.onend?.(); vi.advanceTimersByTime(1000); });
-    expect(result.current.error).toContain("Microphone access was blocked");
-    expect(rec.start).toHaveBeenCalledTimes(1);
-    expect(result.current.isStarting).toBe(false);
-  });
-  it("ignores an old session ending after a new mic tap", () => {
-    const { result } = renderHook(() => useSpeechRecognition("en-IN"));
-    act(() => { result.current.start(); });
-    const old = latest();
-    act(() => { result.current.start(); latest().onstart?.(); old.onend?.(); });
-    expect(result.current.isListening).toBe(true);
-  });
-  it("stops retrying after repeated empty sessions", () => {
-    const { result } = renderHook(() => useSpeechRecognition("en-IN"));
-    act(() => { result.current.start(); });
-    const rec = latest();
-    for (let i = 0; i < 4; i++) act(() => { rec.onend?.(); vi.advanceTimersByTime(300); });
-    expect(rec.start).toHaveBeenCalledTimes(4);
-    expect(result.current.error).toContain("No speech was detected");
   });
 });
+

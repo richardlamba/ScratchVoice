@@ -44,7 +44,7 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [offlineEnabled, setOfflineEnabled] = useState(false);
+  const [offlineEnabled, setOfflineEnabled] = useState(true);
   const [offlineReady, setOfflineReady] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [status, setStatus] = useState("");
@@ -101,8 +101,8 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
   }, []);
 
   useEffect(() => {
-    setSupported(getSpeechRecognitionCtor() !== null || !!navigator.mediaDevices?.getUserMedia);
-    setOfflineEnabled(localStorage.getItem("scratchvoice-offline-voice") === "1");
+    setSupported(!!navigator.mediaDevices?.getUserMedia);
+    setOfflineEnabled(true);
     return () => {
       generation.current += 1;
       wantedRef.current = false;
@@ -164,7 +164,7 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
         if (!navigator.mediaDevices?.getUserMedia) { fail("This browser cannot record audio. Open ScratchVoice in Chrome or Safari."); return; }
         setStatus("Allow microphone access when prompted");
         watchdog.current = setTimeout(() => fail("Microphone permission is still pending. Allow it in site settings, then tap the mic again."), 15000);
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         acquiredStream = stream;
         if (!active()) { stream.getTracks().forEach((track) => track.stop()); return; }
         cancelTimers();
