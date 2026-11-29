@@ -44,7 +44,7 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [offlineEnabled, setOfflineEnabled] = useState(true);
+  const [offlineEnabled, setOfflineEnabled] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [status, setStatus] = useState("");
@@ -102,7 +102,7 @@ export function useSpeechRecognition(speechLang: string, offlineLang = speechLan
 
   useEffect(() => {
     setSupported(!!navigator.mediaDevices?.getUserMedia);
-    setOfflineEnabled(true);
+    setOfflineEnabled(false);
     return () => {
       generation.current += 1;
       wantedRef.current = false;

@@ -10,7 +10,7 @@ A voice scratchpad that understands speech in Hindi, Hinglish, Bengali or Englis
 | **Doctor** | Symptoms, advice, a medicine table and follow-up. Records only what is said. Unclear medicines must be confirmed before saving. Optional clinic price list |
 | **Notes** | Clean notes and checkable to-dos, with names attached to tasks |
 
-Also: Background Voice recording, a custom keyboard shortcut, shake to record, an installable home-screen app with a Quick Record shortcut, offline (on-device) transcription, saved items, and light/dark mode.
+Also: Background Voice recording, a custom keyboard shortcut, shake to record, an installable home-screen app with a Quick Record shortcut, online-first browser speech recognition with an optional on-device Whisper fallback, saved items, and light/dark mode.
 
 ## Run it
 ```
@@ -48,13 +48,13 @@ This is a prototype. Speech quality for Hinglish, accents and noisy places varie
 ## Built with AI assistance
 This project was built during the hackathon with AI-assisted tools, directed and edited by the author.
 
-## Offline voice note
-ScratchVoice uses on-device Whisper Base transcription for microphone input; it does not fall back to browser or cloud speech recognition. The first voice-model download requires an internet connection. After the model and runtime files are cached, transcription runs locally. Choose **English** for Indian English speech; choose Hindi, Bengali, or Hinglish only when you are actually speaking those languages. The first download and model size can take time, and recognition speed depends on the device.
+## Speech recognition
+ScratchVoice defaults to online-first browser speech recognition when the browser provides the Web Speech API. Browser support and recognition quality vary, and some browser implementations send audio to an online recognition service. If the browser recognition service is unavailable or reports a network/service error, ScratchVoice can fall back to on-device Whisper Base. You can also switch to offline mode manually. Choose **English** for Indian English speech; choose Hindi, Bengali, or Hinglish only when you are actually speaking those languages. The offline model must be downloaded once while connected, and speed depends on the device.
 
 If offline voice cannot start, open the app in a standalone Chrome or Safari tab, allow microphone access, connect once to download the model, and use **Download voice files** before going offline. Docker prepares the ONNX runtime file during the build; the speech model itself is cached by the browser after its first download.
 
 ## Microphone troubleshooting
 - Use Chrome on Android or desktop, on `localhost` or HTTPS.
 - Allow the microphone for the site (lock icon > Site settings).
-- Browser speech recognition needs an internet connection. Turn on offline voice to transcribe on the device instead.
+- Online browser speech recognition needs internet and browser support. Switch to offline mode to transcribe on the device instead; download the model first.
 - It won't work inside an embedded preview. Open it in its own tab.
