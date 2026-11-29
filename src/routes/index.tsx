@@ -115,7 +115,7 @@ function ScratchVoiceApp() {
         .filter((medicine) => medicine.confirmed && !medicine.needsConfirmation)
         .map((medicine) => medicine.matchedName) ?? [],
     ),
-  ])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  ])].filter((name, index, all) => Boolean(name) && all.findIndex((candidate) => candidate.toLowerCase() === name.toLowerCase()) === index).sort((a, b) => a.localeCompare(b));
 
   const normalizeDoctorMedicineNames = (doctorData: import("@/lib/scratchvoice-types").DoctorNoteData) => ({
     ...doctorData,
