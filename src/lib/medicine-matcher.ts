@@ -38,7 +38,7 @@ export interface MedicineMatchResult {
  * so the doctor sees a yellow highlight and confirms before saving.
  */
 export function matchMedicineName(spoken: string, medicineCatalog: string[] = SAMPLE_MEDICINES): MedicineMatchResult {
-  const catalog = [...new Set(medicineCatalog.map((name) => name.trim()).filter(Boolean))];
+  const catalog = [...new Map(medicineCatalog.map((name) => name.trim()).filter(Boolean).map((name) => [name.toLowerCase(), name])).values()];
   const clean = spoken.trim();
   if (!clean) {
     return { matchedName: "", needsConfirmation: true, candidates: catalog.slice(0, 5) };
