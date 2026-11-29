@@ -37,7 +37,7 @@ export interface MedicineMatchResult {
  * Flags unclear or similar/confusable names (e.g. Metformin vs Metronidazole, or partial "Metro")
  * so the doctor sees a yellow highlight and confirms before saving.
  */
-export function matchMedicineName(spoken: string, medicineCatalog: string[] = catalog): MedicineMatchResult {
+export function matchMedicineName(spoken: string, medicineCatalog: string[] = SAMPLE_MEDICINES): MedicineMatchResult {
   const catalog = [...new Set(medicineCatalog.map((name) => name.trim()).filter(Boolean))];
   const clean = spoken.trim();
   if (!clean) {
