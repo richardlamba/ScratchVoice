@@ -44,7 +44,7 @@ docs/                     idea, impact and builder prompt
 
 ## Local medicine vocabulary
 
-In Doctor mode, open **Clinic Price List** to add medicine names from your clinic's existing records. Names and prices are stored in this browser's local storage and can be used as suggestions for approximate transcript matches. No additional API key or cloud medicine database is required. Suggestions are not medical verification: always check the original spoken words, medicine, strength and dose with a qualified professional. The prototype does not automatically import names from uploaded bills.
+Doctor mode reuses the medicine names already present in the app: the built-in medicine list, names in the existing local Clinic Price List, and previously confirmed medicine names in saved Doctor notes. Clear, high-confidence spelling/transcription matches are normalized automatically (for example, a close pronunciation of Paracetamol); uncertain or lookalike names remain flagged for review. The original spoken wording is preserved for comparison. No additional API key or cloud medicine database is required. This is text matching, not medical verification: a qualified professional must still check the medicine, strength and dose. The app does not automatically import names from uploaded bills.
 
 ## Honest status
 This is a prototype. Speech quality for Hinglish, accents and noisy places varies, and the transcript is always editable. Doctor mode is a prototype and is **not for real patient data**. Sign-in, cloud storage and a native app for true background use are planned for the finale.
