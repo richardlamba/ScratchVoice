@@ -37,22 +37,23 @@ export interface MedicineMatchResult {
  * Flags unclear or similar/confusable names (e.g. Metformin vs Metronidazole, or partial "Metro")
  * so the doctor sees a yellow highlight and confirms before saving.
  */
-export function matchMedicineName(spoken: string): MedicineMatchResult {
+export function matchMedicineName(spoken: string, medicineCatalog: string[] = catalog): MedicineMatchResult {
+  const catalog = [...new Set(medicineCatalog.map((name) => name.trim()).filter(Boolean))];
   const clean = spoken.trim();
   if (!clean) {
-    return { matchedName: "", needsConfirmation: true, candidates: SAMPLE_MEDICINES.slice(0, 5) };
+    return { matchedName: "", needsConfirmation: true, candidates: catalog.slice(0, 5) };
   }
   const lower = clean.toLowerCase();
 
   // Exact match
-  const exact = SAMPLE_MEDICINES.find((m) => m.toLowerCase() === lower);
+  const exact = catalog.find((m) => m.toLowerCase() === lower);
   if (exact) {
     // Check if it's in a confusable pair — if spoken exactly, no ambiguity unless partial
     return { matchedName: exact, needsConfirmation: false, candidates: [exact] };
   }
 
   // Prefix matches (e.g. "metro" -> Metronidazole / Metformin; "met" -> Metformin, Metronidazole)
-  const prefixMatches = SAMPLE_MEDICINES.filter((m) => m.toLowerCase().startsWith(lower));
+  const prefixMatches = catalog.filter((m) => m.toLowerCase().startsWith(lower));
   if (prefixMatches.length > 1) {
     return {
       matchedName: prefixMatches[0] ?? clean,
@@ -69,11 +70,11 @@ export function matchMedicineName(spoken: string): MedicineMatchResult {
     if (lower.length < 5) {
       return { matchedName: match, needsConfirmation: true, candidates: [match] };
     }
-    return { matchedName: match, needsConfirmation: false, candidates: [match] };
+    return { matchedName: match, needsConfirmation: true, candidates: [match] };
   }
 
   // Fuzzy edit-distance matching
-  const scored = SAMPLE_MEDICINES.map((name) => {
+  const scored = catalog.map((name) => {
     const dist = levenshtein(lower, name.toLowerCase());
     const maxLen = Math.max(lower.length, name.length);
     const similarity = maxLen > 0 ? 1 - dist / maxLen : 0;
@@ -84,7 +85,7 @@ export function matchMedicineName(spoken: string): MedicineMatchResult {
   const second = scored[1];
 
   if (best && best.similarity >= 0.78 && (!second || best.similarity - second.similarity >= 0.12)) {
-    return { matchedName: best.name, needsConfirmation: false, candidates: [best.name] };
+    return { matchedName: best.name, needsConfirmation: true, candidates: [best.name] };
   }
 
   const closeCandidates = scored.filter((s) => s.similarity >= 0.4).slice(0, 3).map((s) => s.name);
@@ -101,7 +102,7 @@ export function matchMedicineName(spoken: string): MedicineMatchResult {
   return {
     matchedName: best && best.similarity >= 0.5 ? best.name : clean,
     needsConfirmation: true,
-    candidates: closeCandidates.length > 0 ? closeCandidates : SAMPLE_MEDICINES.slice(0, 4),
+    candidates: closeCandidates.length > 0 ? closeCandidates : catalog.slice(0, 4),
   };
 }
 
