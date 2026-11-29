@@ -6,10 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { calculateMedicinesPrice, matchMedicineName } from "@/lib/medicine-matcher";
+import { calculateMedicinesPrice } from "@/lib/medicine-matcher";
 import { formatRupees } from "@/lib/split-math";
 import {
-  SAMPLE_MEDICINES,
   type ClinicPriceList,
   type DoctorMedicine,
   type DoctorNoteData,
@@ -18,6 +17,7 @@ import {
 interface DoctorResultProps {
   data: DoctorNoteData;
   clinicPrices: ClinicPriceList;
+  medicineCatalog: string[];
   isEditing: boolean;
   onChange: (next: DoctorNoteData) => void;
   onSaveClinicPrices: (prices: ClinicPriceList) => void;
@@ -26,21 +26,17 @@ interface DoctorResultProps {
 export function DoctorResult({
   data,
   clinicPrices,
+  medicineCatalog,
   isEditing,
   onChange,
   onSaveClinicPrices,
 }: DoctorResultProps) {
   const [showPrices, setShowPrices] = useState(false);
   const [draftPrices, setDraftPrices] = useState<ClinicPriceList>(clinicPrices);
-  const [newMedicineName, setNewMedicineName] = useState("");
-  const catalogMedicines = [...new Set([...SAMPLE_MEDICINES, ...Object.keys(clinicPrices)])].sort((a, b) => a.localeCompare(b));
+  const catalogMedicines = medicineCatalog;
 
   const pricing = calculateMedicinesPrice(data.medicines, clinicPrices);
-  const unconfirmedCount = data.medicines.filter((m) => {
-    const localMatch = matchMedicineName(m.spokenName, catalogMedicines);
-    const hasSuggestions = localMatch.candidates.some((name) => name.toLowerCase() !== m.spokenName.toLowerCase());
-    return (m.needsConfirmation && !m.confirmed) || hasSuggestions;
-  }).length;
+  const unconfirmedCount = data.medicines.filter((m) => m.needsConfirmation && !m.confirmed).length;
 
   const confirmMedicine = (id: string, chosenName: string) => {
     onChange({
@@ -149,16 +145,6 @@ export function DoctorResult({
                   </label>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2 border-t pt-3">
-                <Input value={newMedicineName} onChange={(e) => setNewMedicineName(e.target.value)} placeholder="Add medicine name from local records" aria-label="New local medicine name" className="min-w-0 flex-1" />
-                <Button type="button" variant="secondary" size="sm" disabled={!newMedicineName.trim() || catalogMedicines.some((name) => name.toLowerCase() === newMedicineName.trim().toLowerCase())} onClick={() => {
-                  const name = newMedicineName.trim();
-                  if (!name) return;
-                  setDraftPrices((prev) => ({ ...prev, [name]: 0 }));
-                  setNewMedicineName("");
-                }}>Add name</Button>
-              </div>
-              <p className="text-xs text-muted-foreground">Names are stored locally with this clinic's price list. A price is optional.</p>
             </div>
           )}
 
@@ -270,14 +256,17 @@ export function DoctorResult({
                               </Select>
                             ) : (
                               <div className="space-y-1.5">
-                                <div>{flagged ? med.spokenName : med.matchedName}</div>
+                                <div>{med.matchedName}</div>
+                                {med.spokenName.toLowerCase() !== med.matchedName.toLowerCase() && (
+                                  <p className="text-xs font-normal text-muted-foreground">Auto-corrected from &ldquo;{med.spokenName}&rdquo; — review the original wording.</p>
+                                )}
                                 {flagged && (
                                   <div className="space-y-1">
                                     <p className="text-xs font-normal">
-                                      Heard &ldquo;{med.spokenName}&rdquo; — confirm:
+                                      Possible match for &ldquo;{med.spokenName}&rdquo; — choose carefully:
                                     </p>
                                     <div className="flex flex-wrap gap-1">
-                                      {[...new Set([...suggestions, ...med.candidates])].map((cand) => (
+                                      {med.candidates.map((cand) => (
                                         <Button
                                           key={cand}
                                           type="button"
