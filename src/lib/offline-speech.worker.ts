@@ -21,7 +21,7 @@ function load() {
         mjs: new URL('ort-wasm-simd-threaded.jsep.mjs', runtime).href,
       };
     }
-    return pipeline('automatic-speech-recognition', 'onnx-community/whisper-tiny', {
+    return pipeline('automatic-speech-recognition', 'onnx-community/whisper-base', {
     dtype: 'q8', device: 'wasm',
     progress_callback: (event) => {
       if (event.status === 'progress') self.postMessage({ type: 'progress', progress: Math.round(event.progress), file: event.file });
