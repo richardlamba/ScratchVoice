@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { fallbackParseDoctor, fallbackParseNotes, fallbackParseSplit } from "@/lib/fallback-parser";
+import { calculateMedicinesPrice, matchMedicineName } from "@/lib/medicine-matcher";
+import { addPersonToSpecificItems, calculateSplit } from "@/lib/split-math";
+import type { SplitData } from "@/lib/scratchvoice-types";
+import { DEFAULT_SHORTCUT, formatShortcut, matchesShortcut } from "@/hooks/use-quick-capture";
+
+describe("ScratchVoice Acceptance Tests", () => {
+  it("1. Rahul/Priya/Rohit split produces three balances, ₹1500 total, ₹500 equal share, and minimum settle-up", () => {
+    const split = fallbackParseSplit(
+      "Rahul paid eight hundred for the cab, Priya got the snacks for four hundred, Rohit paid three hundred for tickets.",
+    );
+    const calc = calculateSplit(split);
+
+    expect(calc.people).toEqual(["Rahul", "Priya", "Rohit"]);
+    expect(calc.groupTotal).toBe(1500);
+    expect(calc.equalShare).toBe(500);
+    expect(calc.settlements).toEqual([
+      { from: "Rohit", to: "Rahul", amount: 200 },
+      { from: "Priya", to: "Rahul", amount: 100 },
+    ]);
+  });
+
+  it("2. Saying 'Rahul paid two hundred for snacks' afterward adds to the same Rahul", () => {
+    const initial = fallbackParseSplit(
+      "Rahul paid eight hundred for the cab, Priya got the snacks for four hundred, Rohit paid three hundred for tickets.",
+    );
+    const updated = fallbackParseSplit("Rahul paid two hundred for snacks", initial);
+    const calc = calculateSplit(updated);
+
+    expect(calc.people).toEqual(["Rahul", "Priya", "Rohit"]);
+    const rahul = calc.summaries.find((s) => s.name === "Rahul");
+    expect(rahul?.totalPaid).toBe(1000);
+    expect(calc.groupTotal).toBe(1700);
+  });
+
+  it("2b. Ambiguous name prompts 'Which Rahul?' when two Rahuls exist", () => {
+    const existing: SplitData = {
+      title: "Trip",
+      expenses: [
+        { id: "1", person: "Rahul S", item: "Cab", amount: 500 },
+        { id: "2", person: "Rahul K", item: "Snacks", amount: 300 },
+      ],
+    };
+    const updated = fallbackParseSplit("Rahul paid two hundred for water", existing);
+    expect(updated.ambiguousPrompt?.spokenName).toBe("Rahul");
+    expect(updated.ambiguousPrompt?.candidates).toEqual(["Rahul S", "Rahul K"]);
+  });
+
+  it("2c. Adding Meera for the cab only adjusts only cab shares", () => {
+    const initial = fallbackParseSplit(
+      "Rahul paid eight hundred for the cab, Priya got the snacks for four hundred, Rohit paid three hundred for tickets.",
+    );
+    const { updated, matchedCount } = addPersonToSpecificItems(initial, "Meera", ["cab"]);
+    expect(matchedCount).toBe(1);
+    const calc = calculateSplit(updated);
+    const meera = calc.summaries.find((s) => s.name === "Meera");
+    expect(meera?.totalShare).toBe(200);
+    expect(meera?.netBalance).toBe(-200);
+  });
+
+  it("3 & 5. Doctor paracetamol example produces structured note and never invents unspoken medicines or doses", () => {
+    const note = fallbackParseDoctor(
+      "Fever for three days, mild cough. Paracetamol 500, twice a day after food, for five days. Come back if fever continues.",
+    );
+    expect(note.symptoms.length).toBeGreaterThan(0);
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]?.matchedName).toBe("Paracetamol");
+    expect(note.medicines[0]?.dose).toBe("500");
+    expect(note.medicines[0]?.frequency.toLowerCase()).toContain("twice");
+    expect(note.medicines[0]?.timing.toLowerCase()).toContain("after food");
+    expect(note.medicines[0]?.duration).toBe("5 days");
+    expect(note.followUp.toLowerCase()).toContain("come back");
+
+    const pricing = calculateMedicinesPrice(note.medicines, { Paracetamol: 35 });
+    expect(pricing.total).toBe(35);
+  });
+
+  it("3b. Similar/unclear medicine name flags confirmation between Metformin and Metronidazole", () => {
+    const match = matchMedicineName("Metro");
+    expect(match.needsConfirmation).toBe(true);
+    expect(match.candidates).toContain("Metronidazole");
+    expect(match.candidates).toContain("Metformin");
+  });
+
+  it("4. Hinglish sentence works the same as English", () => {
+    const split = fallbackParseSplit(
+      "Rahul ne cab ke 800 diye, Priya ne snacks ke 400 diye, Rohit ne tickets ke 300 diye.",
+    );
+    const calc = calculateSplit(split);
+    expect(calc.people).toEqual(["Rahul", "Priya", "Rohit"]);
+    expect(calc.groupTotal).toBe(1500);
+    expect(calc.equalShare).toBe(500);
+  });
+
+  it("Notes mode turns listed items into checkable to-dos and keeps person names attached to tasks", () => {
+    const notes = fallbackParseNotes(
+      "I need milk, eggs, bread. Rahul's bringing chips.",
+    );
+    expect(notes.todos.map((t) => t.text.toLowerCase())).toEqual(
+      expect.arrayContaining(["milk", "eggs", "bread"]),
+    );
+    const rahulTask = notes.todos.find((t) => t.assignee === "Rahul");
+    expect(rahulTask?.text.toLowerCase()).toContain("chips");
+  });
+
+  it("Background voice shortcut formats and matches custom key combinations", () => {
+    expect(formatShortcut(DEFAULT_SHORTCUT)).toBe("Alt + V");
+    const custom = { ctrl: true, alt: false, shift: true, meta: false, key: "r" };
+    expect(formatShortcut(custom)).toBe("Ctrl + Shift + R");
+    const matchingEvent = new KeyboardEvent("keydown", { key: "R", ctrlKey: true, shiftKey: true });
+    const wrongEvent = new KeyboardEvent("keydown", { key: "r", altKey: true });
+    expect(matchesShortcut(matchingEvent, custom)).toBe(true);
+    expect(matchesShortcut(wrongEvent, custom)).toBe(false);
+  });
+});
