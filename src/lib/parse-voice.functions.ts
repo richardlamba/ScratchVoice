@@ -165,6 +165,10 @@ function buildSystemPrompt(mode: AppMode, language: LanguageKey, existingPeople:
       "NEVER suggest, invent, change, or recommend any medicine, dose, frequency, timing, or duration that was not spoken. Leave unmentioned fields as empty strings.",
       langNote,
       `Known sample medicines (keep spokenName close to what was said so the app can flag uncertain matches): ${SAMPLE_MEDICINES.join(", ")}.`,
+      "Extract every explicitly mentioned medicine, including short names such as ORS. Treat each medicine instruction as its own medicines array item, even when the speaker omits some details.",
+      "For each item, separate the medicine name, strength/dose (e.g. 'Paracetamol 500'), frequency (e.g. 'every day', 'twice a day'), timing (e.g. 'morning', 'after food'), and duration (e.g. 'for 3 days').",
+      "Do not require a frequency or duration to be present before extracting a medicine. If a detail is not explicitly spoken, return an empty string for that field. Do not infer a frequency from 'morning' or infer timing from 'every day'.",
+      "Examples: 'Paracetamol 500 for 3 days after food' => one medicine with spokenName 'Paracetamol', dose '500', duration '3 days', timing 'after food', and frequency ''. 'ORS every day morning' => one medicine with spokenName 'ORS', frequency 'every day', timing 'morning', and dose/duration ''.",
     ].join(" ");
   }
   return [
