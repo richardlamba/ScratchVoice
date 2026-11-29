@@ -104,6 +104,25 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(rahulTask?.text.toLowerCase()).toContain("chips");
   });
 
+  it("Split ignores leading filler words when identifying the payer", () => {
+    const split = fallbackParseSplit("Um, Rahul paid 500 for lunch");
+    expect(split.expenses).toHaveLength(1);
+    expect(split.expenses[0]).toMatchObject({ person: "Rahul", item: "lunch", amount: 500 });
+  });
+
+  it("Notes turns conversational intent into a concise task and keeps timing", () => {
+    const notes = fallbackParseNotes("Um, I have to go to the park tomorrow.");
+    expect(notes.todos).toHaveLength(1);
+    expect(notes.todos[0]?.text).toBe("Go to the park — Tomorrow");
+    expect(notes.body).toBe("");
+  });
+
+  it("Notes recognizes reminder phrasing without inventing a time", () => {
+    const notes = fallbackParseNotes("Remind me to call Priya.");
+    expect(notes.todos).toHaveLength(1);
+    expect(notes.todos[0]?.text).toBe("Call Priya");
+  });
+
   it("Background voice shortcut formats and matches custom key combinations", () => {
     expect(formatShortcut(DEFAULT_SHORTCUT)).toBe("Alt + V");
     const custom = { ctrl: true, alt: false, shift: true, meta: false, key: "r" };
