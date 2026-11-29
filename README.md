@@ -49,7 +49,7 @@ This is a prototype. Speech quality for Hinglish, accents and noisy places varie
 This project was built during the hackathon with AI-assisted tools, directed and edited by the author.
 
 ## Offline voice note
-Offline voice downloads a speech model from the internet the first time, then works on the device. If you see "Offline voice could not start", turn the Offline voice switch off and use Chrome's normal voice recognition, or run it through Docker, which prepares the speech runtime file during the build.
+Offline voice uses a multilingual Whisper Base model in a browser worker for Hindi, English, Bengali and automatic language detection (useful for mixed Hindi-English/Hinglish speech). The first use needs an internet connection to download the model and speech runtime; files are cached in that browser on that device. Docker packages the app and speech runtime, but does not pre-install the model on the judge's computer. Each judge should open the app, select Hinglish (or the spoken language), click **Download voice files** while online, and wait for **Offline voice ready** before testing offline. Transcription is local after the download and can be slower on older devices. If you see "Offline voice could not start", turn the Offline voice switch off and use Chrome's normal voice recognition, or run it through Docker, which prepares the speech runtime file during the build.
 
 ## Microphone troubleshooting
 - Use Chrome on Android or desktop, on `localhost` or HTTPS.
