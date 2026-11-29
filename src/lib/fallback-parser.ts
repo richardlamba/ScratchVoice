@@ -203,7 +203,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
       const spokenName = matchedSample ?? doseMatch?.[1] ?? s.split(/\s+/)[0] ?? "";
       const match = matchMedicineName(spokenName);
       const doseVal = doseMatch?.[2] ?? s.match(/\b(\d+\s*(?:mg|ml|mcg|g))\b/i)?.[1] ?? "";
-      const freqMatch = s.match(/\b(once a day|twice a day|three times a day|thrice a day|daily|od|bd|tds|sos)\b/i);
+      const freqMatch = s.match(/\b(every day|every morning|once daily|twice daily|three times daily|once a day|twice a day|three times a day|thrice a day|daily|od|bd|tds|sos)\b/i);
       const timingMatch = s.match(/\b(after food|before food|after meals|before meals|at night|bedtime|morning|empty stomach)\b/i);
       const durMatch = s.match(/\bfor\s+(\d+\s*(?:days?|weeks?|months?))\b/i);
 
