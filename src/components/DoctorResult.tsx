@@ -9,7 +9,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { calculateMedicinesPrice } from "@/lib/medicine-matcher";
 import { formatRupees } from "@/lib/split-math";
 import {
-  SAMPLE_MEDICINES,
   type ClinicPriceList,
   type DoctorMedicine,
   type DoctorNoteData,
@@ -18,6 +17,7 @@ import {
 interface DoctorResultProps {
   data: DoctorNoteData;
   clinicPrices: ClinicPriceList;
+  medicineCatalog: string[];
   isEditing: boolean;
   onChange: (next: DoctorNoteData) => void;
   onSaveClinicPrices: (prices: ClinicPriceList) => void;
@@ -26,12 +26,14 @@ interface DoctorResultProps {
 export function DoctorResult({
   data,
   clinicPrices,
+  medicineCatalog,
   isEditing,
   onChange,
   onSaveClinicPrices,
 }: DoctorResultProps) {
   const [showPrices, setShowPrices] = useState(false);
   const [draftPrices, setDraftPrices] = useState<ClinicPriceList>(clinicPrices);
+  const catalogMedicines = medicineCatalog;
 
   const pricing = calculateMedicinesPrice(data.medicines, clinicPrices);
   const unconfirmedCount = data.medicines.filter((m) => m.needsConfirmation && !m.confirmed).length;
@@ -57,7 +59,7 @@ export function DoctorResult({
   };
 
   const addMedicine = () => {
-    const firstMed = SAMPLE_MEDICINES[0] ?? "Paracetamol";
+    const firstMed = catalogMedicines[0] ?? "Paracetamol";
     onChange({
       ...data,
       medicines: [
@@ -123,7 +125,7 @@ export function DoctorResult({
                 </Button>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-56 overflow-y-auto pr-1">
-                {SAMPLE_MEDICINES.map((med) => (
+                {catalogMedicines.map((med) => (
                   <label key={med} className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium">{med}</span>
                     <Input
@@ -234,7 +236,7 @@ export function DoctorResult({
                           <TableCell className="font-medium align-top">
                             {isEditing ? (
                               <Select
-                                value={SAMPLE_MEDICINES.includes(med.matchedName) ? med.matchedName : ""}
+                                value={catalogMedicines.includes(med.matchedName) ? med.matchedName : ""}
                                 onValueChange={(v) =>
                                   updateMedicine(med.id, { matchedName: v, needsConfirmation: false, confirmed: true })
                                 }
@@ -243,7 +245,7 @@ export function DoctorResult({
                                   <SelectValue placeholder={med.matchedName || "Pick medicine"} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {SAMPLE_MEDICINES.map((name) => (
+                                  {catalogMedicines.map((name) => (
                                     <SelectItem key={name} value={name}>
                                       {name}
                                     </SelectItem>
@@ -253,10 +255,13 @@ export function DoctorResult({
                             ) : (
                               <div className="space-y-1.5">
                                 <div>{med.matchedName}</div>
+                                {med.spokenName.toLowerCase() !== med.matchedName.toLowerCase() && (
+                                  <p className="text-xs font-normal text-muted-foreground">Auto-corrected from &ldquo;{med.spokenName}&rdquo; — verify before use.</p>
+                                )}
                                 {flagged && (
                                   <div className="space-y-1">
                                     <p className="text-xs font-normal">
-                                      Heard &ldquo;{med.spokenName}&rdquo; — confirm:
+                                      Possible match for &ldquo;{med.spokenName}&rdquo; — choose carefully:
                                     </p>
                                     <div className="flex flex-wrap gap-1">
                                       {med.candidates.map((cand) => (

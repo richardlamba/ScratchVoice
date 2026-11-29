@@ -34,9 +34,11 @@ import { formatShortcut, useQuickCapture } from "@/hooks/use-quick-capture";
 import { speakText, useSpeechRecognition } from "@/hooks/use-speech";
 import { fallbackParseDoctor, fallbackParseNotes, fallbackParseSplit } from "@/lib/fallback-parser";
 import { parseVoiceTranscript } from "@/lib/parse-voice.functions";
+import { matchMedicineName } from "@/lib/medicine-matcher";
 import {
   EXAMPLE_TRANSCRIPTS,
   LANGUAGES,
+  SAMPLE_MEDICINES,
   type AppMode,
   type ClinicPriceList,
   type LanguageKey,
@@ -103,6 +105,28 @@ function ScratchVoiceApp() {
   const [isBackgroundRecording, setIsBackgroundRecording] = useState(false);
   const [quickDialogOpen, setQuickDialogOpen] = useState(false);
   const [capturingShortcut, setCapturingShortcut] = useState(false);
+
+  // Reuse medicine names already stored in this app.
+  const medicineCatalog = [...new Set([
+    ...SAMPLE_MEDICINES,
+    ...Object.keys(clinicPrices),
+    ...savedEntries.flatMap((entry) =>
+      entry.doctorData?.medicines
+        .filter((medicine) => medicine.confirmed && !medicine.needsConfirmation)
+        .map((medicine) => medicine.matchedName) ?? [],
+    ),
+  ])].filter((name, index, all) => Boolean(name) && all.findIndex((candidate) => candidate.toLowerCase() === name.toLowerCase()) === index).sort((a, b) => a.localeCompare(b));
+
+  const normalizeDoctorMedicineNames = (doctorData: import("@/lib/scratchvoice-types").DoctorNoteData) => ({
+    ...doctorData,
+    medicines: doctorData.medicines.map((medicine) => {
+      const match = matchMedicineName(medicine.spokenName, medicineCatalog);
+      if (match.needsConfirmation) {
+        return { ...medicine, matchedName: medicine.spokenName, needsConfirmation: true, candidates: match.candidates, confirmed: false };
+      }
+      return { ...medicine, matchedName: match.matchedName, needsConfirmation: false, candidates: match.candidates, confirmed: true };
+    }),
+  });
 
   const langOption = LANGUAGES.find((l) => l.key === language) ?? { speechLang: "en-IN", ttsLang: "en-IN", label: "Hinglish" };
   const speech = useSpeechRecognition(langOption.speechLang, language === 'hinglish' ? 'auto' : langOption.speechLang);
@@ -202,7 +226,7 @@ function ScratchVoiceApp() {
         if (res.ok) {
           setResultSource("ai");
           if (res.mode === "split") setResult({ mode: "split", data: res.data });
-          else if (res.mode === "doctor") setResult({ mode: "doctor", data: res.data });
+          else if (res.mode === "doctor") setResult({ mode: "doctor", data: normalizeDoctorMedicineNames(res.data) });
           else setResult({ mode: "notes", data: res.data });
           setScreen("result");
           return;
@@ -214,7 +238,7 @@ function ScratchVoiceApp() {
       if (mode === "split") {
         setResult({ mode: "split", data: fallbackParseSplit(text) });
       } else if (mode === "doctor") {
-        setResult({ mode: "doctor", data: fallbackParseDoctor(text) });
+        setResult({ mode: "doctor", data: normalizeDoctorMedicineNames(fallbackParseDoctor(text)) });
       } else {
         setResult({ mode: "notes", data: fallbackParseNotes(text) });
       }
@@ -662,6 +686,7 @@ function ScratchVoiceApp() {
               <DoctorResult
                 data={result.data}
                 clinicPrices={clinicPrices}
+                medicineCatalog={medicineCatalog}
                 isEditing={isEditingResult}
                 onChange={(next) => setResult({ mode: "doctor", data: next })}
                 onSaveClinicPrices={handleSaveClinicPrices}
