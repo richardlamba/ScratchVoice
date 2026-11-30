@@ -447,6 +447,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
       if (firstMention && firstMention.start > 0) {
         const rawPrefix = clause.slice(0, firstMention.start).trim();
         const prefix = rawPrefix
+          .replace(/^(?:(?:so|then|and then|also)\s+)?(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
           .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
           .replace(/^(?:(?:then|and then|also)\s+)?for\s+(?:the\s+)?hydration\s+(?:please\s+)?(?:take|use|drink)\b.*$/i, "")
           .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")

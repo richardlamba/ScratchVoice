@@ -76,6 +76,17 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(pricing.total).toBe(35);
   });
 
+  it("Doctor does not classify a leading 'so take' instruction as a symptom", () => {
+    const note = fallbackParseDoctor("Fever. So take Paracetamol at 8:00 PM for 4 days.");
+    expect(note.symptoms).toEqual(["Fever"]);
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      timing: "8:00 PM",
+      duration: "4 days",
+    });
+  });
+
   it("Doctor assigns standalone clock time and frequency to the next medicine instead of symptoms", () => {
     const note = fallbackParseDoctor(
       "Fever. 5:00 PM. Twice a day. Take a rest. Paracetamol 400 for 4 days.",
