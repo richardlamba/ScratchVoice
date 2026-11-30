@@ -111,6 +111,17 @@ describe("ScratchVoice Acceptance Tests", () => {
     });
   });
 
+  it("Doctor attaches a dose spoken before the medicine name", () => {
+    const note = fallbackParseDoctor("Take 500 mg Paracetamol twice a day.");
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "500 mg",
+      frequency: "twice a day",
+    });
+    expect(note.symptoms).toHaveLength(0);
+  });
+
   it("Doctor flags an unclear spoken medicine name instead of silently choosing one", () => {
     const note = fallbackParseDoctor("Metro 400, three times a day after food.");
     expect(note.medicines).toHaveLength(1);
