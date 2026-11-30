@@ -336,7 +336,10 @@ function extractDoctorMedicineDetails(
   const schedulePattern =
     /at\s+night|(?:in the\s+)?(?:morning|evening|afternoon|night)(?:\s+after\s+(?:breakfast|lunch|dinner|meal|meals|food))?(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:after|before)\s+(?:breakfast|lunch|dinner|meal|meals|food)(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)/gi;
   const schedules = [...text.matchAll(schedulePattern)]
-    .map((match) => match[0].replace(/\s+/g, " ").trim())
+    .map((match) => {
+      const value = match[0].replace(/\s+/g, " ").trim();
+      return /^at\s+night$/i.test(value) ? value : value.replace(/^at\s+/i, "");
+    })
     .filter((value, index, values) => values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index);
   if (schedules.length > 0) {
     details.timing = schedules.join("; ");
@@ -382,7 +385,7 @@ function applyDoctorMedicineDetails(
 function isDoctorMedicineDetailContinuation(text: string): boolean {
   const clean = text.trim();
   if (!clean) return false;
-  return /^(?:(?:and|then)\s+)?(?:take\b|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
+  return /^(?:(?:and|then)\s+)?(?:take\s+(?=(?:\d|one\b|two\b|three\b|four\b|five\b|a\s+\d))|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
 }
 
 function createDoctorMedicine(spokenName: string, detailText: string, index: number): DoctorMedicine {
@@ -461,6 +464,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
         const rawPrefix = clause.slice(0, firstMention.start).trim();
         const prefix = rawPrefix
           .replace(/^(?:(?:okay|ok|so|then|and then|also)\s*,?\s*)?(?:you\s+have|you've got|you got|has|with)\s+/i, "")
+          .replace(/^(?:a|an|the)\s+/i, "")
           .replace(/^(?:(?:so|then|and then|also)\s+)?(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
           .replace(/\s*,?\s+(?:and\s+)?(?:you\s+)?should\s+(?:take|start|use|try)\b.*$/i, "")
           .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
