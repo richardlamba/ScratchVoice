@@ -76,6 +76,19 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(pricing.total).toBe(35);
   });
 
+  it("Doctor attaches a combined after-meal and twice-daily fragment to the next medicine", () => {
+    const note = fallbackParseDoctor("Fever. After meal twice a day. Paracetamol 400 for 5 days.");
+    expect(note.symptoms).toEqual(["Fever"]);
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "400",
+      frequency: "twice a day",
+      timing: "After meal",
+      duration: "5 days",
+    });
+  });
+
   it("Doctor organizes two daily medicine schedules from one natural spoken instruction", () => {
     const note = fallbackParseDoctor(
       "Okay, you have a fever, and you should take Paracetamol 400 every day in the morning after breakfast, around 8:00, and then again in the evening after dinner, around 9 pm, for 5 days.",
