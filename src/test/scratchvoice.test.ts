@@ -76,6 +76,22 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(pricing.total).toBe(35);
   });
 
+  it("Doctor assigns standalone clock time and frequency to the next medicine instead of symptoms", () => {
+    const note = fallbackParseDoctor(
+      "Fever. 5:00 PM. Twice a day. Take a rest. Paracetamol 400 for 4 days.",
+    );
+    expect(note.symptoms).toEqual(["Fever"]);
+    expect(note.advice).toContain("Take a rest");
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "400",
+      frequency: "Twice a day",
+      timing: "5:00 PM",
+      duration: "4 days",
+    });
+  });
+
   it("Doctor keeps symptoms and attaches fragmented dose, frequency, timing, and duration to the named medicine", () => {
     const note = fallbackParseDoctor(
       "Fever for three days. Mild cough. Paracetamol 500. Twice a day. After food. For five days. Come back if fever continues.",
