@@ -327,7 +327,14 @@ function parseNoteActivity(segment: string, forceTask: boolean): ParsedNotesActi
       activity,
     );
 
-  if (!activity || (!date && !time && !explicitIntent && !actionPhrase && !forceTask)) return null;
+  const recognizableActivity =
+    /^(?:swimming|dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor|practice|training|lesson|school|workout|flight|train|trip)\b/i.test(
+      activity,
+    );
+
+  if (!activity || (!date && !time && !explicitIntent && !actionPhrase && !(forceTask && recognizableActivity))) {
+    return null;
+  }
 
   return {
     activity: activity.charAt(0).toUpperCase() + activity.slice(1),
@@ -411,6 +418,7 @@ export function fallbackParseNotes(transcript: string): NotesData {
     const segments = splitNoteActivities(sentence);
     let inheritedDate: string | undefined;
     let parsedAnySegment = false;
+    const unparsedSegments: string[] = [];
 
     for (const segment of segments) {
       const previous = parsedActivities[parsedActivities.length - 1];
@@ -420,7 +428,13 @@ export function fallbackParseNotes(transcript: string): NotesData {
       }
 
       const parsed = parseNoteActivity(segment, segments.length > 1);
-      if (!parsed) continue;
+      if (!parsed) {
+        const residue = cleanNoteActivity(segment);
+        if (residue && !/^(?:maybe|perhaps|possibly|probably|might|not sure)$/i.test(residue)) {
+          unparsedSegments.push(segment);
+        }
+        continue;
+      }
 
       if (!parsed.date && inheritedDate) parsed.date = inheritedDate;
       if (parsed.date) inheritedDate = parsed.date;
@@ -428,7 +442,10 @@ export function fallbackParseNotes(transcript: string): NotesData {
       parsedAnySegment = true;
     }
 
-    if (parsedAnySegment) continue;
+    if (parsedAnySegment) {
+      if (unparsedSegments.length > 0) bodyLines.push(unparsedSegments.join(" "));
+      continue;
+    }
 
     // Person + task phrases, for example "Rahul's bringing chips and Priya will book the room".
     const subClauses = sentence.split(/\band\b|\baur\b|,/i).map((clause) => clause.trim()).filter(Boolean);
