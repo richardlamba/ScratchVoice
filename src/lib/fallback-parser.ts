@@ -385,11 +385,15 @@ function createDoctorMedicine(spokenName: string, detailText: string, index: num
 function findUnlistedDoctorMedicine(text: string): { spokenName: string; start: number } | null {
   const dosePattern = /\b(?!for\b|since\b|from\b|last\b|past\b|about\b|around\b|after\b|before\b)([a-zA-Z]{3,})\s+(\d+\s*(?:mg|ml|mcg|g)?)\b/i;
   const doseMatch = text.match(dosePattern);
+  const excludedWords =
+    /^(?:fever|cough|cold|pain|headache|tired|water|drink|rest|sleep|exercise|food|steam|gargle|hydrate|syrup|tablet|tab|capsule|cap|cream|ointment|drops|symptom)$/i;
+  if (!doseMatch?.[1] || excludedWords.test(doseMatch[1])) return null;
+
   const medicationContext =
     /(?:take\b|tablet\b|tab\b|capsule\b|medicine\b|prescribed\b|once|twice|thrice|\d+\s*times|daily|every day|after food|before food|mg\b|ml\b|mcg\b)/i.test(
       text,
     );
-  if (!doseMatch?.[1] || !medicationContext) return null;
+  if (!medicationContext) return null;
   const start = doseMatch.index ?? 0;
   return { spokenName: doseMatch[1], start };
 }
