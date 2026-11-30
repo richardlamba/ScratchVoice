@@ -248,7 +248,49 @@ export function fallbackParseNotes(transcript: string): NotesData {
     .filter(Boolean);
 
   let todoIdx = 0;
+
+  // A single spoken sentence can contain several scheduled activities.
+  // Split only on explicit sequencing phrases, then attach each segment's
+  // own date/time to its activity rather than treating the whole utterance as one task.
+  const parseScheduledActivity = (segment: string): string | null => {
+    const dateMatch = segment.match(/\\b(today|tomorrow|tonight|this\\s+(?:morning|afternoon|evening))\\b/i);
+    const timeMatch = segment.match(/\\b(?:at\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?|o'?clock)\\b/i);
+    if (!dateMatch && !timeMatch) return null;
+
+    let activity = segment
+      .replace(dateMatch?.[0] ?? /$^/, " ")
+      .replace(timeMatch?.[0] ?? /$^/, " ")
+      .replace(/\\bmaybe\\b/gi, " ")
+      .replace(/\\b(?:go|going)\\s+to\\b/gi, " ")
+      .replace(/\\bfor\\b/gi, " ")
+      .replace(/[,.!?]/g, " ")
+      .replace(/\\s+/g, " ")
+      .trim();
+    if (!activity) return null;
+
+    const time = timeMatch
+      ? `${timeMatch[1]}:${timeMatch[2] ?? "00"}${/^p/i.test(timeMatch[3] ?? "") ? " PM" : /^a/i.test(timeMatch[3] ?? "") ? " AM" : ""}`
+      : "";
+    const date = dateMatch?.[1] ?? "";
+    const tentative = /\\bmaybe\\b/i.test(segment);
+    const details = [date ? date.charAt(0).toUpperCase() + date.slice(1) : "", time, tentative ? "tentative" : ""]
+      .filter(Boolean)
+      .join(", ");
+    const label = activity.charAt(0).toUpperCase() + activity.slice(1);
+    return details ? `${label} — ${details}` : label;
+  };
+
   for (const rawSentence of sentences) {
+    const sequenceParts = rawSentence.split(/\\b(?:and\\s+then|then|after\\s+that|also)\\b/i).map((part) => part.trim()).filter(Boolean);
+    if (sequenceParts.length > 1) {
+      const scheduledTasks = sequenceParts.map(parseScheduledActivity);
+      if (scheduledTasks.every((task): task is string => Boolean(task))) {
+        for (const task of scheduledTasks) {
+          todos.push({ id: makeId("todo", todoIdx++), text: task, done: false });
+        }
+        continue;
+      }
+    }
     // Clean hesitation only in the final parsed result; the saved transcript remains verbatim.
     const s = rawSentence.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
     if (!s) continue;
