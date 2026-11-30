@@ -334,7 +334,7 @@ function extractDoctorMedicineDetails(
   }
 
   const frequency = text.match(
-    /\b(?:once|twice|thrice)\s+(?:a|per)\s+day\b|\b(?:once|twice|thrice|daily|(?:\d+)\s+times?)\s+daily\b|\b(?:once|twice|three)\s+times?\s+(?:a|per)\s+day\b|\b(?:every\s+\d+\s+hours?|every\s+day|every\s+morning|every\s+night|daily|od|bd|tds|sos)\b/i,
+    /\b(?:once|twice|thrice)\s+(?:a|per)\s+day\b|\b(?:once|twice|thrice|daily|(?:\d+)\s+times?)\s+daily\b|\b(?:once|twice|three|\d+)\s+times?\s+(?:a|per)\s+day\b|\b(?:every\s+\d+\s+hours?|every\s+day|every\s+morning|every\s+night|daily|od|bd|tds|sos)\b/i,
   );
   if (frequency?.[0]) details.frequency = frequency[0].replace(/\s+/g, " ").trim();
 
