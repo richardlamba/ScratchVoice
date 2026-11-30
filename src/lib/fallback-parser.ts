@@ -237,90 +237,174 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
   return { symptoms, advice, medicines, followUp };
 }
 
+interface ParsedNotesActivity {
+  activity: string;
+  date?: string;
+  time?: string;
+  tentative: boolean;
+  assignee?: string;
+}
+
+const NOTE_DATE_PATTERN =
+  /\b(?:(?:on\s+)?(?:(?:this|next)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b|\b(?:today|tomorrow|tonight|this\s+(?:morning|afternoon|evening))\b/i;
+
+function extractNoteDate(segment: string): { raw: string; value: string } | null {
+  const match = segment.match(NOTE_DATE_PATTERN);
+  if (!match?.[0]) return null;
+  const value = match[0].replace(/^on\s+/i, "").replace(/\s+/g, " ").trim();
+  return { raw: match[0], value: value.charAt(0).toUpperCase() + value.slice(1) };
+}
+
+function extractNoteTime(segment: string): { raw: string; value: string } | null {
+  const colonTime = segment.match(
+    /\b(?:at\s*)?(\d{1,2}):(\d{2})\s*(a\.?m\.?|p\.?m\.?|o'?clock)?\b/i,
+  );
+  if (colonTime?.[1] && colonTime[2]) {
+    const suffix = (colonTime[3] ?? "").toLowerCase().replace(/\./g, "");
+    const meridiem = suffix === "am" ? " AM" : suffix === "pm" ? " PM" : "";
+    return {
+      raw: colonTime[0],
+      value: String(Number(colonTime[1])) + ":" + colonTime[2] + meridiem,
+    };
+  }
+
+  const atTime = segment.match(/\bat\s+(\d{1,2})\s*(a\.?m\.?|p\.?m\.?|o'?clock)?\b/i);
+  if (atTime?.[1]) {
+    const suffix = (atTime[2] ?? "").toLowerCase().replace(/\./g, "");
+    const meridiem = suffix === "am" ? " AM" : suffix === "pm" ? " PM" : "";
+    return { raw: atTime[0], value: String(Number(atTime[1])) + ":00" + meridiem };
+  }
+
+  const explicitClock = segment.match(/\b(\d{1,2})\s*o'?clock\b/i);
+  if (explicitClock?.[1]) {
+    return { raw: explicitClock[0], value: String(Number(explicitClock[1])) + ":00" };
+  }
+
+  const meridiemTime = segment.match(/\b(\d{1,2})\s*(a\.?m\.?|p\.?m\.?)\b/i);
+  if (meridiemTime?.[1]) {
+    const suffix = (meridiemTime[2] ?? "").toLowerCase().replace(/\./g, "");
+    return {
+      raw: meridiemTime[0],
+      value: String(Number(meridiemTime[1])) + ":00" + (suffix === "am" ? " AM" : " PM"),
+    };
+  }
+
+  return null;
+}
+
+function cleanNoteActivity(segment: string, dateRaw?: string, timeRaw?: string): string {
+  let activity = segment;
+  if (dateRaw) activity = activity.replace(dateRaw, " ");
+  if (timeRaw) activity = activity.replace(timeRaw, " ");
+  activity = activity.trimStart();
+
+  activity = activity
+    .replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "")
+    .replace(/\b(?:maybe|perhaps|possibly|probably|might|tentatively)\b/gi, " ")
+    .replace(/^(?:and\s+then|then|after\s+that|afterwards|also)\s+/i, "")
+    .replace(/^(?:i|we)\s+(?:have\s+to|have|need\s+to|need|want\s+to|would like to|should|must|plan to|will|am going to|are going to)\s+/i, "")
+    .replace(/^(?:i'm|we're)\s+going\s+to\s+/i, "")
+    .replace(/^(?:remind\s+me\s+to|don't\s+forget\s+to|dont\s+forget\s+to|make\s+sure\s+to)\s+/i, "")
+    .replace(/^(?:a|an|the)\s+/i, "")
+    .replace(/^(?:for)\s+/i, "")
+    .replace(/^go\s+to\s+for\s+(.+)$/i, "$1")
+    .replace(/^[,;:\s]+|[,;:\s]+$/g, "")
+    .replace(/[.!?]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return activity;
+}
+
+function parseNoteActivity(segment: string, forceTask: boolean): ParsedNotesActivity | null {
+  const date = extractNoteDate(segment);
+  const time = extractNoteTime(segment);
+  const tentative = /\b(?:maybe|perhaps|possibly|probably|might|not sure)\b/i.test(segment);
+  const explicitIntent =
+    /^(?:(?:i|we)\s+(?:have\s+to|have|need\s+to|need|want\s+to|should|must|plan\s+to)|remind\s+me\s+to|don't\s+forget\s+to|dont\s+forget\s+to|make\s+sure\s+to)\b/i.test(segment);
+  const activity = cleanNoteActivity(segment, date?.raw, time?.raw);
+  const actionPhrase =
+    /^(?:go\b|visit\b|call\b|buy\b|get\b|bring\b|pick\s+up\b|meet\b|watch\b|attend\b|join\b|finish\b|complete\b|submit\b|send\b|study\b|work\b|practice\b|exercise\b|swim\b|travel\b|leave\b|come\b|prepare\b|clean\b|cook\b|read\b|write\b|pay\b|book\b|take\b|drop\b|return\b)/i.test(
+      activity,
+    );
+
+  const recognizableActivity =
+    /^(?:swimming|dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor|practice|training|lesson|school|workout|flight|train|trip)\b/i.test(
+      activity,
+    );
+
+  if (!activity || (!date && !time && !explicitIntent && !actionPhrase && !(forceTask && recognizableActivity))) {
+    return null;
+  }
+
+  return {
+    activity: activity.charAt(0).toUpperCase() + activity.slice(1),
+    ...(date ? { date: date.value } : {}),
+    ...(time ? { time: time.value } : {}),
+    tentative,
+  };
+}
+
+function splitNoteActivities(sentence: string): string[] {
+  return sentence
+    .split(
+      /\s+(?:and\s+then|then|after\s+that|afterwards|also)\s+|\s+and\s+(?=(?:at\b|on\b|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:i|we)\s+(?:have|need|want|should|must|will)\b|(?:go|visit|call|buy|get|bring|pick\s+up|meet|watch|attend|join|finish|complete|submit|send|study|work|practice|exercise|swim|dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))|,\s*(?=(?:at\s+\d|\d{1,2}:\d{2}|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))/i,
+    )
+    .map((part) => part.replace(/\b(?:and|then)\s*$/i, "").trim())
+    .filter(Boolean);
+}
+
+function applyNoteCorrection(segment: string, previous: ParsedNotesActivity | undefined): boolean {
+  if (!previous) return false;
+  const cue = /^(?:actually|no|correction|instead|rather)\b/i.test(segment) ||
+    /^(?:make\s+(?:that|it)|change\s+(?:it\s+)?to)\b/i.test(segment);
+  if (!cue) return false;
+
+  const payload = segment
+    .replace(/^(?:actually|no|correction|instead|rather)\b[\s,:-]*/i, "")
+    .replace(/^(?:make\s+(?:that|it)|change\s+(?:it\s+)?to)\s*/i, "")
+    .trim();
+  const date = extractNoteDate(payload);
+  const time = extractNoteTime(payload);
+
+  if (date) previous.date = date.value;
+  if (time) previous.time = time.value;
+
+  if (!time) {
+    const bareNumber = payload.match(/\b(\d{1,2})(?::(\d{2}))?\b/);
+    if (bareNumber?.[1]) {
+      previous.time =
+        String(Number(bareNumber[1])) + ":" + (bareNumber[2] ?? "00");
+    }
+  }
+
+  return Boolean(date || time || /\b\d{1,2}\b/.test(payload));
+}
+
 export function fallbackParseNotes(transcript: string): NotesData {
-  const clean = transcript.trim();
+  const clean = normalizeSpokenNumbers(transcript.trim()).replace(/\b(a|p)\.m\./gi, "$1m");
   const todos: NoteTodoItem[] = [];
   const bodyLines: string[] = [];
-
+  const parsedActivities: ParsedNotesActivity[] = [];
   const sentences = clean
-    .split(/\.|।|\n/)
-    .map((s) => s.trim())
+    .split(/[!?।;\n]+|\.(?=\s|$)/)
+    .map((sentence) => sentence.trim())
     .filter(Boolean);
 
   let todoIdx = 0;
 
-  // A single spoken sentence can contain several scheduled activities.
-  // Split only on explicit sequencing phrases, then attach each segment's
-  // own date/time to its activity rather than treating the whole utterance as one task.
-  const parseScheduledActivity = (segment: string): string | null => {
-    const dateMatch = segment.match(/\\b(today|tomorrow|tonight|this\\s+(?:morning|afternoon|evening))\\b/i);
-    const timeMatch = segment.match(/\\b(?:at\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?|o'?clock)\\b/i);
-    if (!dateMatch && !timeMatch) return null;
-
-    let activity = segment
-      .replace(dateMatch?.[0] ?? /$^/, " ")
-      .replace(timeMatch?.[0] ?? /$^/, " ")
-      .replace(/\\bmaybe\\b/gi, " ")
-      .replace(/\\b(?:go|going)\\s+to\\b/gi, " ")
-      .replace(/\\bfor\\b/gi, " ")
-      .replace(/[,.!?]/g, " ")
-      .replace(/\\s+/g, " ")
-      .trim();
-    if (!activity) return null;
-
-    const time = timeMatch
-      ? `${timeMatch[1]}:${timeMatch[2] ?? "00"}${/^p/i.test(timeMatch[3] ?? "") ? " PM" : /^a/i.test(timeMatch[3] ?? "") ? " AM" : ""}`
-      : "";
-    const date = dateMatch?.[1] ?? "";
-    const tentative = /\\bmaybe\\b/i.test(segment);
-    const details = [date ? date.charAt(0).toUpperCase() + date.slice(1) : "", time, tentative ? "tentative" : ""]
-      .filter(Boolean)
-      .join(", ");
-    const label = activity.charAt(0).toUpperCase() + activity.slice(1);
-    return details ? `${label} — ${details}` : label;
-  };
-
   for (const rawSentence of sentences) {
-    const sequenceParts = rawSentence.split(/\\b(?:and\\s+then|then|after\\s+that|also)\\b/i).map((part) => part.trim()).filter(Boolean);
-    if (sequenceParts.length > 1) {
-      const scheduledTasks = sequenceParts.map(parseScheduledActivity);
-      if (scheduledTasks.every((task): task is string => Boolean(task))) {
-        for (const task of scheduledTasks) {
-          todos.push({ id: makeId("todo", todoIdx++), text: task, done: false });
-        }
-        continue;
-      }
-    }
-    // Clean hesitation only in the final parsed result; the saved transcript remains verbatim.
-    const s = rawSentence.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
-    if (!s) continue;
+    const sentence = rawSentence.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
+    if (!sentence) continue;
 
-    // Intent-led tasks such as "I have to go to the park tomorrow" and
-    // "Remind me to call Priya this evening".
-    const intentMatch = s.match(/^(?:i\s+(?:have\s+to|need\s+to|should|must|want\s+to)|we\s+(?:have\s+to|need\s+to|should)|remind\s+me\s+to|dont\s+forget\s+to|don't\s+forget\s+to)\s+(.+)$/i);
-    if (intentMatch?.[1]) {
-      let task = intentMatch[1].trim().replace(/[.!?]+$/, "");
-      const timingMatch = task.match(/\s+(tomorrow|today|tonight|this\s+(?:morning|afternoon|evening)|in\s+the\s+(?:morning|afternoon|evening)|in\s+(?:morning|afternoon|evening))$/i);
-      const timing = timingMatch?.[1];
-      if (timingMatch) task = task.slice(0, timingMatch.index).trim();
-      task = task.replace(/^(?:to\s+)?/i, "").replace(/\s+/g, " ");
-      if (task) {
-        const normalizedTask = task.charAt(0).toUpperCase() + task.slice(1);
-        todos.push({
-          id: makeId("todo", todoIdx++),
-          text: timing ? `${normalizedTask} — ${timing.charAt(0).toUpperCase() + timing.slice(1)}` : normalizedTask,
-          done: false,
-        });
-        continue;
-      }
-    }
-
-    // List pattern: "I need milk, eggs, bread" or "Buy milk, eggs, and bread" or "lena hai"
-    const listMatch = s.match(/^(?:i\s+need|buy|get|bring|pick up|need|grab|to buy|kal ke liye)\s+(.+?)(?:\s+lena hai)?$/i);
+    // Keep common shopping/list phrases as separate checklist items.
+    const listMatch = sentence.match(
+      /^(?:i\s+need|buy|get|bring|pick up|need|grab|to buy|kal ke liye)\s+(.+?)(?:\s+lena hai)?$/i,
+    );
     if (listMatch?.[1] && listMatch[1].includes(",")) {
       const items = listMatch[1]
         .split(/,|\band\b|\baur\b/i)
-        .map((x) => x.trim())
+        .map((item) => item.trim())
         .filter(Boolean);
       for (const item of items) {
         todos.push({
@@ -332,14 +416,50 @@ export function fallbackParseNotes(transcript: string): NotesData {
       continue;
     }
 
-    // Person + task pattern: "Rahul's bringing chips and Priya will book the karaoke room"
-    const subClauses = s.split(/\band\b|\baur\b|,/i).map((c) => c.trim()).filter(Boolean);
+    const segments = splitNoteActivities(sentence);
+    let inheritedDate: string | undefined;
+    let parsedAnySegment = false;
+    const unparsedSegments: string[] = [];
+
+    for (const segment of segments) {
+      const previous = parsedActivities[parsedActivities.length - 1];
+      if (applyNoteCorrection(segment, previous)) {
+        parsedAnySegment = true;
+        continue;
+      }
+
+      const parsed = parseNoteActivity(segment, segments.length > 1);
+      if (!parsed) {
+        const residue = cleanNoteActivity(segment);
+        if (residue && !/^(?:maybe|perhaps|possibly|probably|might|not sure)$/i.test(residue)) {
+          unparsedSegments.push(segment);
+        }
+        continue;
+      }
+
+      if (!parsed.date && inheritedDate) parsed.date = inheritedDate;
+      if (parsed.date) inheritedDate = parsed.date;
+      parsedActivities.push(parsed);
+      parsedAnySegment = true;
+    }
+
+    if (parsedAnySegment) {
+      if (unparsedSegments.length > 0) bodyLines.push(unparsedSegments.join(" "));
+      continue;
+    }
+
+    // Person + task phrases, for example "Rahul's bringing chips and Priya will book the room".
+    const subClauses = sentence.split(/\band\b|\baur\b|,/i).map((clause) => clause.trim()).filter(Boolean);
     let matchedPersonTask = false;
     for (const clause of subClauses) {
       const personMatch = clause.match(
         /^([A-Z\u0900-\u097F][a-zA-Z\u0900-\u097F]+)(?:'s|\s+is|\s+will|\s+to|\s+has to|\s+layega|\s+layegi|\s+karega|\s+karegi)?\s+(.+)$/,
       );
-      if (personMatch?.[1] && personMatch[2] && !/^(I|We|They|It|This|That|Need|Buy|Get)$/i.test(personMatch[1])) {
+      if (
+        personMatch?.[1] &&
+        personMatch[2] &&
+        !/^(I|We|They|It|This|That|Need|Buy|Get)$/i.test(personMatch[1])
+      ) {
         const assignee = normalizePersonName(personMatch[1]);
         const taskText = personMatch[2].trim();
         todos.push({
@@ -351,9 +471,20 @@ export function fallbackParseNotes(transcript: string): NotesData {
         matchedPersonTask = true;
       }
     }
-    if (!matchedPersonTask) {
-      bodyLines.push(s);
-    }
+
+    if (!matchedPersonTask) bodyLines.push(sentence);
+  }
+
+  for (const parsed of parsedActivities) {
+    const details = [parsed.date ?? "", parsed.time ?? "", parsed.tentative ? "tentative" : ""]
+      .filter(Boolean)
+      .join(", ");
+    todos.push({
+      id: makeId("todo", todoIdx++),
+      text: details ? parsed.activity + " — " + details : parsed.activity,
+      ...(parsed.assignee ? { assignee: parsed.assignee } : {}),
+      done: false,
+    });
   }
 
   const title =

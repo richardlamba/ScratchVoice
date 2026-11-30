@@ -126,6 +126,32 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(notes.todos[1]?.text).toBe("Movie — Tomorrow, 5:00, tentative");
   });
 
+  it("Notes organizes several activities from one natural spoken thought", () => {
+    const notes = fallbackParseNotes(
+      "I have a session at 7:00 o'clock then go swimming and at 9:00 dinner",
+    );
+    expect(notes.todos.map((todo) => todo.text)).toEqual([
+      "Session — 7:00",
+      "Go swimming",
+      "Dinner — 9:00",
+    ]);
+    expect(notes.body).toBe("");
+  });
+
+  it("Notes inherits a date for the next activity when the date is stated once", () => {
+    const notes = fallbackParseNotes("Tomorrow at five I have a movie and at seven dinner");
+    expect(notes.todos.map((todo) => todo.text)).toEqual([
+      "Movie — Tomorrow, 5:00",
+      "Dinner — Tomorrow, 7:00",
+    ]);
+  });
+
+  it("Notes applies a spoken correction to the previous activity instead of creating a new task", () => {
+    const notes = fallbackParseNotes("Swimming at seven. Actually, make that eight.");
+    expect(notes.todos).toHaveLength(1);
+    expect(notes.todos[0]?.text).toBe("Swimming — 8:00");
+  });
+
   it("Notes recognizes reminder phrasing without inventing a time", () => {
     const notes = fallbackParseNotes("Remind me to call Priya.");
     expect(notes.todos).toHaveLength(1);
