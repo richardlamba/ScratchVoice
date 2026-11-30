@@ -104,6 +104,41 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(rahulTask?.text.toLowerCase()).toContain("chips");
   });
 
+  it("Split understands filler words before the payer and ignores 'only' as a task word", () => {
+    const split = fallbackParseSplit("Even though Amira only paid 700 for the cab");
+    expect(split.expenses).toHaveLength(1);
+    expect(split.expenses[0]).toMatchObject({
+      person: "Amira",
+      item: "cab",
+      amount: 700,
+    });
+  });
+
+  it("Split separates transactions after 'even though' and preserves thousands amounts", () => {
+    const split = fallbackParseSplit(
+      "Rahul paid 700 even though Amira only paid 7,000 for the cab",
+    );
+    expect(split.expenses).toHaveLength(2);
+    expect(split.expenses[0]).toMatchObject({ person: "Rahul", item: "Expense", amount: 700 });
+    expect(split.expenses[1]).toMatchObject({ person: "Amira", item: "cab", amount: 7000 });
+  });
+
+  it("Split separates payer changes introduced by 'then' without requiring a pause", () => {
+    const split = fallbackParseSplit(
+      "Rahul paid 700 for the cab then Amira spent 300 on snacks",
+    );
+    expect(split.expenses).toHaveLength(2);
+    expect(split.expenses[0]).toMatchObject({ person: "Rahul", item: "cab", amount: 700 });
+    expect(split.expenses[1]).toMatchObject({ person: "Amira", item: "snacks", amount: 300 });
+  });
+
+  it("Split understands spent-on and bought-for phrasing without splitting item names", () => {
+    const split = fallbackParseSplit("Mira spent 450 on tickets, Dev bought the snacks for ₹250");
+    expect(split.expenses).toHaveLength(2);
+    expect(split.expenses[0]).toMatchObject({ person: "Mira", item: "tickets", amount: 450 });
+    expect(split.expenses[1]).toMatchObject({ person: "Dev", item: "snacks", amount: 250 });
+  });
+
   it("Split ignores leading filler words when identifying the payer", () => {
     const split = fallbackParseSplit("Um, Rahul paid 500 for lunch");
     expect(split.expenses).toHaveLength(1);
