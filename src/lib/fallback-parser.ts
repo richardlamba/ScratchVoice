@@ -333,15 +333,28 @@ function extractDoctorMedicineDetails(
     details.dose = text.trim();
   }
 
+  const schedulePattern =
+    /(?:in the\s+)?(?:morning|evening|afternoon|night)(?:\s+after\s+(?:breakfast|lunch|dinner|food|meals))?(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:after|before)\s+(?:breakfast|lunch|dinner|food|meals)(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)/gi;
+  const schedules = [...text.matchAll(schedulePattern)]
+    .map((match) => match[0].replace(/\s+/g, " ").trim())
+    .filter((value, index, values) => values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index);
+  if (schedules.length > 0) {
+    details.timing = schedules.join("; ");
+  } else {
+    const timing = text.match(
+      /\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|after food|before food|after meals|before meals|with food|with meals|after breakfast|before breakfast|after lunch|before lunch|after dinner|before dinner|empty stomach|at night|bedtime|in the morning|in the evening|every morning|every evening|morning|evening)\b/i,
+    );
+    if (timing?.[0]) details.timing = timing[0].replace(/\s+/g, " ").trim();
+  }
+
   const frequency = text.match(
     /\b(?:once|twice|thrice)\s+(?:a|per)\s+day\b|\b(?:once|twice|thrice|daily|(?:\d+)\s+times?)\s+daily\b|\b(?:once|twice|three|\d+)\s+times?\s+(?:a|per)\s+day\b|\b(?:every\s+\d+\s+hours?|every\s+day|every\s+morning|every\s+night|daily|od|bd|tds|sos)\b/i,
   );
-  if (frequency?.[0]) details.frequency = frequency[0].replace(/\s+/g, " ").trim();
-
-  const timing = text.match(
-    /\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|after food|before food|after meals|before meals|with food|with meals|after breakfast|before breakfast|after lunch|before lunch|after dinner|before dinner|empty stomach|at night|bedtime|in the morning|in the evening|every morning|every evening|morning|evening)\b/i,
-  );
-  if (timing?.[0]) details.timing = timing[0].replace(/\s+/g, " ").trim();
+  if (schedules.length >= 2) {
+    details.frequency = "Twice a day";
+  } else if (frequency?.[0]) {
+    details.frequency = frequency[0].replace(/\s+/g, " ").trim();
+  }
 
   const duration = text.match(/\bfor\s+(\d+\s*(?:days?|weeks?|months?))\b/i);
   if (duration?.[1]) details.duration = duration[1].replace(/\s+/g, " ").trim();
@@ -447,7 +460,9 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
       if (firstMention && firstMention.start > 0) {
         const rawPrefix = clause.slice(0, firstMention.start).trim();
         const prefix = rawPrefix
+          .replace(/^(?:(?:okay|ok|so|then|and then|also)\s*,?\s*)?(?:you\s+have|you've got|you got|has|with)\s+/i, "")
           .replace(/^(?:(?:so|then|and then|also)\s+)?(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
+          .replace(/\s*,?\s+(?:and\s+)?(?:you\s+)?should\s+(?:take|start|use|try)\b.*$/i, "")
           .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
           .replace(/^(?:(?:then|and then|also)\s+)?for\s+(?:the\s+)?hydration\s+(?:please\s+)?(?:take|use|drink)\b.*$/i, "")
           .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
