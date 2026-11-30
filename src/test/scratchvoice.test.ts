@@ -130,6 +130,11 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(note.medicines[0]?.candidates).toEqual(
       expect.arrayContaining(["Metformin", "Metronidazole"]),
     );
+    expect(note.medicines[0]).toMatchObject({
+      dose: "400",
+      frequency: "3 times a day",
+      timing: "after food",
+    });
   });
 
   it("Doctor does not mistake an advice phrase for an unlisted medicine", () => {
