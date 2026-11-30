@@ -359,7 +359,7 @@ function applyNoteCorrection(segment: string, previous: ParsedNotesActivity | un
     /^(?:make\s+(?:that|it)|change\s+(?:it\s+)?to)\b/i.test(segment);
   if (!cue) return false;
 
-  let payload = segment
+  const payload = segment
     .replace(/^(?:actually|no|correction|instead|rather)\b[\s,:-]*/i, "")
     .replace(/^(?:make\s+(?:that|it)|change\s+(?:it\s+)?to)\s*/i, "")
     .trim();
