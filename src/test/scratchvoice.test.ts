@@ -297,6 +297,14 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(split.expenses[1]).toMatchObject({ person: "Dev", item: "snacks", amount: 250 });
   });
 
+  it("Split understands amount-first payer phrasing, including a pause after 'for'", () => {
+    for (const phrase of ["300 Rohit paid for cab", "300 Rohit paid for, cab"]) {
+      const split = fallbackParseSplit(phrase);
+      expect(split.expenses).toHaveLength(1);
+      expect(split.expenses[0]).toMatchObject({ person: "Rohit", item: "cab", amount: 300 });
+    }
+  });
+
   it("Split recovers payment details when speech recognition inserts mid-sentence full stops", () => {
     const split = fallbackParseSplit(
       "Rahul bought for 300 whereas. DIA gives 800 and AD. Paid for. 7000 for the cab.",
