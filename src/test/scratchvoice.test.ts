@@ -123,6 +123,15 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(split.expenses[1]).toMatchObject({ person: "Amira", item: "cab", amount: 7000 });
   });
 
+  it("Split separates payer changes introduced by 'then' without requiring a pause", () => {
+    const split = fallbackParseSplit(
+      "Rahul paid 700 for the cab then Amira spent 300 on snacks",
+    );
+    expect(split.expenses).toHaveLength(2);
+    expect(split.expenses[0]).toMatchObject({ person: "Rahul", item: "cab", amount: 700 });
+    expect(split.expenses[1]).toMatchObject({ person: "Amira", item: "snacks", amount: 300 });
+  });
+
   it("Split understands spent-on and bought-for phrasing without splitting item names", () => {
     const split = fallbackParseSplit("Mira spent 450 on tickets, Dev bought the snacks for ₹250");
     expect(split.expenses).toHaveLength(2);
