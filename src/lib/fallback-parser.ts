@@ -63,58 +63,157 @@ export function normalizeSpokenNumbers(text: string): string {
   return out.join("").replace(/\s+/g, " ").trim();
 }
 
+function cleanSplitClause(value: string): string {
+  return value
+    .replace(/^(?:(?:even\s+though|although|though|while|because|since)\b[\s,:-]*)+/i, "")
+    .replace(/^(?:(?:well|so|okay|ok|um+|uh+|erm+|hmm+|ah+|actually|basically|i\s+think|i\s+guess)\b[\s,:-]*)+/i, "")
+    .replace(/^(?:only|just|also)\s+/i, "")
+    .trim();
+}
+
+function cleanSplitPayer(value: string): string {
+  return cleanSplitClause(value)
+    .replace(/\b(?:only|just|also|actually|maybe|probably)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanSplitItem(value: string): string {
+  return value
+    .replace(/^(?:the|a|an)\s+/i, "")
+    .replace(/^(?:for|on|towards?|के लिए|के|का|की)\s+/i, "")
+    .replace(/\b(?:only|just)\s*$/i, "")
+    .replace(/\s+(?:please|you know|i think)$/i, "")
+    .replace(/[.,!?;:]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function toSplitAmount(value: string): number {
+  const amount = Number(value.replace(/,/g, ""));
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+/** Recognizes payer, payment action, amount, and expense item without guessing from the first word. */
+function parseSplitExpenseClause(
+  rawClause: string,
+): { person: string; item: string; amount: number } | null {
+  const clause = cleanSplitClause(rawClause);
+  if (!clause) return null;
+
+  const number = "((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)";
+  const currency = "(?:₹\\s*|rs\\.?\\s*|inr\\s*|rupees?\\s*)?";
+  const paymentVerb = "(?:paid|pay|pays|paying|spent|spend|contributed|covered|gave|transferred|sent|put\\s+in|chipped\\s+in)";
+
+  // English: "Amira only paid 700 for the cab" / "Rahul spent ₹500 on snacks".
+  const paidForMatch = clause.match(new RegExp(
+    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?"+currency+number+"\\s+(?:for|on|towards?|toward)\\s+(.+)$",
+    "i"
+  ));
+  if (paidForMatch?.[1] && paidForMatch[2] && paidForMatch[3]) {
+    const person = cleanSplitPayer(paidForMatch[1]);
+    const item = cleanSplitItem(paidForMatch[3]);
+    const amount = toSplitAmount(paidForMatch[2]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // English: "Priya got/bought snacks for 400".
+  const gotForMatch = clause.match(new RegExp(
+    "^(.+?)\\s+(?:got|bought|ordered|booked|picked\\s+up)\\s+(.+?)\\s+for\\s+"+currency+number+"$",
+    "i"
+  ));
+  if (gotForMatch?.[1] && gotForMatch[2] && gotForMatch[3]) {
+    const person = cleanSplitPayer(gotForMatch[1]);
+    const item = cleanSplitItem(gotForMatch[2]);
+    const amount = toSplitAmount(gotForMatch[3]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // English: "Rahul paid for the cab 700" / "Rahul spent on tickets ₹300".
+  const itemBeforeAmount = clause.match(new RegExp(
+    "^(.+?)\\s+(?:(?:only|just)\\s+)?"+paymentVerb+"\\s+(?:for|on)\\s+(.+?)\\s+"+currency+number+"$",
+    "i"
+  ));
+  if (itemBeforeAmount?.[1] && itemBeforeAmount[2] && itemBeforeAmount[3]) {
+    const person = cleanSplitPayer(itemBeforeAmount[1]);
+    const item = cleanSplitItem(itemBeforeAmount[2]);
+    const amount = toSplitAmount(itemBeforeAmount[3]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // Hinglish: "Rahul ne cab ke 800 diye" / "Amira ne snacks ke liye 700 diye".
+  const hinglishItemFirst = clause.match(new RegExp(
+    "^(.+?)\\s+ne\\s+(.+?)\\s+(?:ke\\s+liye|ke|ka|ki|par)\\s+"+currency+number+"(?:\\s+(?:diye|diya|di))?$",
+    "i"
+  ));
+  if (hinglishItemFirst?.[1] && hinglishItemFirst[2] && hinglishItemFirst[3]) {
+    const person = cleanSplitPayer(hinglishItemFirst[1]);
+    const item = cleanSplitItem(hinglishItemFirst[2]);
+    const amount = toSplitAmount(hinglishItemFirst[3]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // Hinglish: "Rahul ne 800 cab ke liye diye".
+  const hinglishAmountFirst = clause.match(new RegExp(
+    "^(.+?)\\s+ne\\s+"+currency+number+"\\s+(.+?)\\s+(?:ke\\s+liye|ke|ka|ki|par)(?:\\s+(?:diye|diya|di))?$",
+    "i"
+  ));
+  if (hinglishAmountFirst?.[1] && hinglishAmountFirst[2] && hinglishAmountFirst[3]) {
+    const person = cleanSplitPayer(hinglishAmountFirst[1]);
+    const item = cleanSplitItem(hinglishAmountFirst[3]);
+    const amount = toSplitAmount(hinglishAmountFirst[2]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // Reverse phrasing: "Paid 700 for the cab by Amira".
+  const reversePayerMatch = clause.match(new RegExp(
+    "^(?:only\\s+)?"+paymentVerb+"\\s+"+currency+number+"\\s+(?:for|on|towards?)\\s+(.+?)\\s+(?:by|from)\\s+(.+)$",
+    "i"
+  ));
+  if (reversePayerMatch?.[1] && reversePayerMatch[2] && reversePayerMatch[3]) {
+    const item = cleanSplitItem(reversePayerMatch[2]);
+    const person = cleanSplitPayer(reversePayerMatch[3]);
+    const amount = toSplitAmount(reversePayerMatch[1]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
+  // A payer and amount can still be recorded when the item was not spoken.
+  const amountOnlyMatch = clause.match(new RegExp(
+    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?"+currency+number+"$",
+    "i"
+  ));
+  if (amountOnlyMatch?.[1] && amountOnlyMatch[2]) {
+    const person = cleanSplitPayer(amountOnlyMatch[1]);
+    const amount = toSplitAmount(amountOnlyMatch[2]);
+    if (person && amount) return { person: normalizePersonName(person), item: "Expense", amount };
+  }
+
+  return null;
+}
+
 function extractRawSplitExpenses(transcript: string): Array<{ person: string; item: string; amount: number }> {
   const normalized = normalizeSpokenNumbers(transcript);
+
+  // Split at punctuation, explicit "even though" transitions, or a conjunction
+  // followed by another payer/payment verb. Do not split "and" inside an item
+  // or the comma in a formatted amount such as 7,000.
+  const nextPayer = "(?:(?:even\\s+though|although|though|while|because|since)\\s+)?[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*(?:\\s+[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*){0,2}\\s+(?:(?:only|just|also)\\s+)?(?:paid|pay|pays|paying|spent|spend|contributed|covered|got|bought|ordered|booked|ne)\\b";
+  const separator = new RegExp(
+    "(?:,(?!\\s*\\d{3}\\b)|;|।)+|\\.(?=\\s|$)|\\s+\\b(?:even\\s+though|although|though)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and|aur|और|এবং)\\b(?=\\s*"+nextPayer+")",
+    "gi"
+  );
   const clauses = normalized
-    .split(/,|;|\band\b|\baur\b|\bऔर\b|\bএবং\b|\.|।/i)
-    .map((c) => c.trim())
+    .split(separator)
+    .map((clause) => clause.trim())
     .filter(Boolean);
 
   const results: Array<{ person: string; item: string; amount: number }> = [];
-
-  for (const rawClause of clauses) {
-    // Ignore conversational hesitation at the start of a clause without changing
-    // the original transcript shown to the user.
-    const clause = rawClause.replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "").trim();
-    if (!clause) continue;
-    const amountMatch = clause.match(/(?:₹|rs\.?|rupees?|inr)?\s*(\d+(?:\.\d{1,2})?)/i);
-    if (!amountMatch?.[1]) continue;
-    const amount = Number(amountMatch[1]);
-    if (!Number.isFinite(amount) || amount <= 0) continue;
-
-    // Pattern A: "Rahul ne cab ke 800 diye" / "Rahul paid 800 for the cab" / "Priya got the snacks for 400"
-    const words = clause.split(/\s+/);
-    const firstWord = words[0]?.replace(/[^a-zA-Z\u0900-\u097F\u0980-\u09FF]/g, "") ?? "";
-    if (!firstWord || /^\d+$/.test(firstWord) || /^(?:um+|uh+|erm+|hmm+|ah+)$/i.test(firstWord)) continue;
-    const person = normalizePersonName(firstWord);
-
-    let item = "Expense";
-    const forMatch = clause.match(/\bfor\s+(?:the\s+)?([a-zA-Z\u0900-\u097F\u0980-\u09FF\s]+?)(?:\s+\d|$)/i);
-    const gotMatch = clause.match(/\b(?:got|bought)\s+(?:the\s+)?([a-zA-Z\u0900-\u097F\u0980-\u09FF\s]+?)\s+for\b/i);
-    const hinglishMatch = clause.match(/\bne\s+([a-zA-Z\u0900-\u097F\u0980-\u09FF\s]+?)\s+(?:ke|ka|ki|ke liye|के|का|की)\b/i);
-
-    if (gotMatch?.[1]) {
-      item = gotMatch[1].trim();
-    } else if (forMatch?.[1] && !/^\d+$/.test(forMatch[1].trim())) {
-      item = forMatch[1].trim();
-    } else if (hinglishMatch?.[1]) {
-      item = hinglishMatch[1].trim();
-    } else {
-      const stripped = clause
-        .replace(new RegExp(`^${firstWord}\\b`, "i"), "")
-        .replace(/(?:paid|spent|got|bought|gave|ne|diye|diya|ka|ke|ki|for|the|rupees?|rs\.?|₹|\d+(?:\.\d+)?)/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (stripped) item = stripped;
-    }
-
-    item = item.charAt(0).toUpperCase() + item.slice(1);
-    results.push({ person, item, amount });
+  for (const clause of clauses) {
+    const parsed = parseSplitExpenseClause(clause);
+    if (parsed) results.push(parsed);
   }
-
   return results;
 }
-
 export function fallbackParseSplit(transcript: string, existing?: SplitData): SplitData {
   const base: SplitData = existing
     ? {
