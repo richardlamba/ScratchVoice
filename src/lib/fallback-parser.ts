@@ -427,6 +427,18 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
       continue;
     }
 
+    // A medicine mentioned as an allergy, warning, or instruction to avoid is
+    // not automatically a current medicine entry.
+    if (/\b(?:allerg(?:y|ic)|sensitive to|reaction to|avoid|do not take|don't take|not taking|stopped taking|discontinued)\b/i.test(lower)) {
+      if (/\b(?:avoid|do not take|don't take|not taking|stopped taking|discontinued)\b/i.test(lower)) {
+        advice.push(clause);
+      } else {
+        symptoms.push(clause);
+      }
+      activeMedicine = undefined;
+      continue;
+    }
+
     const mentions = findDoctorMedicineMentions(clause);
     if (mentions.length > 0) {
       const firstMention = mentions[0];
