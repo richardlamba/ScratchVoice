@@ -487,10 +487,10 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
     // Advice is identified by an instruction/action, not merely by a topic word.
     // Keep the spoken wording, but remove conversational lead-ins.
     const adviceClause = clause
-      .replace(/^(?:(?:and|then|also|so|for that|for hydration)\\b[\\s,:-]*)+/i, "")
+      .replace(/^(?:(?:and|then|also|so|for that|for hydration)\b[\s,:-]*)+/i, "")
       .trim();
-    const isAdvice = /^(?:please\\s+)?(?:drink|stay|keep|rest|avoid|do not|don't|try|use|apply|take|continue|stop|increase|reduce|maintain|monitor|wash|gargle|steam|sleep|eat)\\b/i.test(adviceClause) ||
-      /\\b(?:drink plenty|plenty of fluids|adequate fluids|keep hydrated|stay hydrated|hydration|rest well|avoid oily|avoid spicy)\\b/i.test(adviceClause);
+    const isAdvice = /^(?:please\s+)?(?:drink|stay|keep|rest|avoid|do not|don't|try|use|apply|take|continue|stop|increase|reduce|maintain|monitor|wash|gargle|steam|sleep|eat)\b/i.test(adviceClause) ||
+      /\b(?:drink plenty|plenty of fluids|adequate fluids|keep hydrated|stay hydrated|hydration|rest well|avoid oily|avoid spicy)\b/i.test(adviceClause);
     if (isAdvice) {
       if (adviceClause) advice.push(adviceClause);
       activeMedicine = undefined;
