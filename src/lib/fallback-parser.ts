@@ -105,6 +105,19 @@ function parseSplitExpenseClause(
   const currency = "(?:₹\\s*|rs\\.?\\s*|inr\\s*|rupees?\\s*)?";
   const paymentVerb = "(?:paid|pay|pays|paying|spent|spend|contributed|covered|gave|give|gives|given|bought|buy|buys|transferred|sent|put\\s+in|chipped\\s+in)";
 
+  // Amount-first speech: "300 Rohit paid for cab" (including a pause/comma after "for").
+  // Keep this pattern narrow so ordinary payer-first sentences retain their existing parsing.
+  const amountFirstMatch = clause.match(new RegExp(
+    "^" + currency + number + "\\s+(.+?)\\s+" + paymentVerb + "\\s+(?:for|on)\\s*,?\\s*(.+)$",
+    "i"
+  ));
+  if (amountFirstMatch?.[1] && amountFirstMatch[2] && amountFirstMatch[3]) {
+    const amount = toSplitAmount(amountFirstMatch[1]);
+    const person = cleanSplitPayer(amountFirstMatch[2]);
+    const item = cleanSplitItem(amountFirstMatch[3]);
+    if (person && item && amount) return { person: normalizePersonName(person), item, amount };
+  }
+
   // English: "Amira only paid 700 for the cab" / "Rahul spent ₹500 on snacks".
   const paidForMatch = clause.match(new RegExp(
     "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?(?:for\\s+)?"+currency+number+"\\s+(?:for|on|towards?|toward)\\s+(.+)$",
