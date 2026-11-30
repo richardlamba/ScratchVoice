@@ -648,7 +648,7 @@ function parseNoteActivity(segment: string, forceTask: boolean): ParsedNotesActi
 function splitNoteActivities(sentence: string): string[] {
   return sentence
     .split(
-      /\s+(?:and\s+then|then|after\s+that|afterwards|also)\s+|\s+and\s+(?=(?:at\b|on\b|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:i|we)\s+(?:have|need|want|should|must|will)\b|(?:go|visit|call|buy|get|bring|pick\s+up|meet|watch|attend|join|finish|complete|submit|send|study|work|practice|exercise|swim|dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))|,\s*(?=(?:at\s+\d|\d{1,2}:\d{2}|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))/i,
+      /\s+(?=(?:actually|no|correction|instead|rather|make\s+(?:that|it)|change\s+(?:it\s+)?to)\b)|\s+(?:and\s+then|then|after\s+that|afterwards|also)\s+|\s+and\s+(?=(?:at\b|on\b|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:i|we)\s+(?:have|need|want|should|must|will)\b|(?:go|visit|call|buy|get|bring|pick\s+up|meet|watch|attend|join|finish|complete|submit|send|study|work|practice|exercise|swim|dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))|,\s*(?=(?:at\s+\d|\d{1,2}:\d{2}|today\b|tomorrow\b|tonight\b|this\s+(?:morning|afternoon|evening)\b|(?:dinner|lunch|breakfast|movie|film|session|class|meeting|appointment|gym|shopping|homework|party|doctor)\b))/i,
     )
     .map((part) => part.replace(/\b(?:and|then)\s*$/i, "").trim())
     .filter(Boolean);
