@@ -218,22 +218,23 @@ function ScratchVoiceApp() {
     setIsEditingResult(false);
 
     try {
-      if (!demoModeOnly && navigator.onLine) {
+      // Doctor and Split use their dedicated local parsers so online AI output
+      // cannot override deterministic extraction or invent/misassign details.
+      // Notes keeps its existing online parsing path.
+      if (mode === "notes" && !demoModeOnly && navigator.onLine) {
         try {
-        const res = await runParseFn({
-          data: { mode, language, transcript: text },
-        });
-        if (res.ok) {
-          setResultSource("ai");
-          if (res.mode === "split") setResult({ mode: "split", data: res.data });
-          else if (res.mode === "doctor") setResult({ mode: "doctor", data: normalizeDoctorMedicineNames(res.data) });
-          else setResult({ mode: "notes", data: res.data });
-          setScreen("result");
-          return;
-        }
-        } catch { /* Use local parsing if the network or AI service fails. */ }
+          const res = await runParseFn({
+            data: { mode, language, transcript: text },
+          });
+          if (res.ok && res.mode === "notes") {
+            setResultSource("ai");
+            setResult({ mode: "notes", data: res.data });
+            setScreen("result");
+            return;
+          }
+        } catch { /* Use the local Notes parser if the service is unavailable. */ }
       }
-      // Fallback to built-in demo parser
+
       setResultSource("demo");
       if (mode === "split") {
         setResult({ mode: "split", data: fallbackParseSplit(text) });
@@ -252,36 +253,17 @@ function ScratchVoiceApp() {
     if (!result || result.mode !== "split") return;
     setFollowUpBusy(true);
     try {
-      if (!demoModeOnly && navigator.onLine) {
-        try {
-        const res = await runParseFn({
-          data: {
-            mode: "split",
-            language,
-            transcript: command,
-            existingSplit: {
-              title: result.data.title,
-              expenses: result.data.expenses,
-              ...(result.data.itemOnlyPeople ? { itemOnlyPeople: result.data.itemOnlyPeople } : {}),
-            },
-          },
-        });
-        if (res.ok && res.mode === "split") {
-          if (res.isWhoOwesQuery) {
-            const calc = calculateSplit(res.data);
-            speakText(buildWhoOwesWhatSpeech(calc), langOption.ttsLang);
-            toast.info(buildWhoOwesWhatSpeech(calc));
-          } else {
-            setResult({ mode: "split", data: res.data });
-            toast.success("Split updated");
-          }
-          return;
-        }
-        } catch { /* Follow-up stays available offline. */ }
+      // Keep follow-ups on the same deterministic local path as initial Split parsing.
+      if (/\bwho\s+owes?\b|\bwhat\s+does\b.+\bowe\b|\bhow\s+much\b.+\bowes?\b/i.test(command)) {
+        const calc = calculateSplit(result.data);
+        const summary = buildWhoOwesWhatSpeech(calc);
+        speakText(summary, langOption.ttsLang);
+        toast.info(summary);
+      } else {
+        const updated = fallbackParseSplit(command, result.data);
+        setResult({ mode: "split", data: updated });
+        toast.success("Split updated");
       }
-      const updated = fallbackParseSplit(command, result.data);
-      setResult({ mode: "split", data: updated });
-      toast.success("Split updated");
     } finally {
       setFollowUpBusy(false);
     }
