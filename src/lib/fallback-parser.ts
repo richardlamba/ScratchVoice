@@ -382,7 +382,7 @@ function applyDoctorMedicineDetails(
 function isDoctorMedicineDetailContinuation(text: string): boolean {
   const clean = text.trim();
   if (!clean) return false;
-  return /^(?:(?:and|then)\s+)?(?:take\b|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
+  return /^(?:(?:and|then)\s+)?(?:take\s+(?=(?:\d|one\b|two\b|three\b|four\b|five\b|a\s+\d))|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meal|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
 }
 
 function createDoctorMedicine(spokenName: string, detailText: string, index: number): DoctorMedicine {
