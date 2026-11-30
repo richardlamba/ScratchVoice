@@ -339,7 +339,7 @@ function extractDoctorMedicineDetails(
   if (frequency?.[0]) details.frequency = frequency[0].replace(/\s+/g, " ").trim();
 
   const timing = text.match(
-    /\\b(?:\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|after food|before food|after meals|before meals|with food|with meals|after breakfast|before breakfast|after lunch|before lunch|after dinner|before dinner|empty stomach|at night|bedtime|in the morning|in the evening|every morning|every evening|morning|evening)\\b/i,
+    /\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|after food|before food|after meals|before meals|with food|with meals|after breakfast|before breakfast|after lunch|before lunch|after dinner|before dinner|empty stomach|at night|bedtime|in the morning|in the evening|every morning|every evening|morning|evening)\b/i,
   );
   if (timing?.[0]) details.timing = timing[0].replace(/\s+/g, " ").trim();
 
@@ -369,7 +369,7 @@ function applyDoctorMedicineDetails(
 function isDoctorMedicineDetailContinuation(text: string): boolean {
   const clean = text.trim();
   if (!clean) return false;
-  return /^(?:(?:and|then)\\s+)?(?:take\\b|dose\\b|dosage\\b|once\\b|twice\\b|thrice\\b|\\d+\\s+times?\\b|every\\b|daily\\b|od\\b|bd\\b|tds\\b|sos\\b|after\\s+(?:food|meals|breakfast|lunch|dinner)\\b|before\\s+(?:food|meals|breakfast|lunch|dinner)\\b|with\\s+(?:food|meals)\\b|empty\\s+stomach\\b|at\\s+night\\b|bedtime\\b|in\\s+the\\s+(?:morning|evening)\\b|every\\s+(?:morning|evening|night)\\b|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b|for\\s+\\d+\\s+(?:days?|weeks?|months?)\\b|^\\d+(?:\\.\\d+)?$)/i.test(clean);
+  return /^(?:(?:and|then)\s+)?(?:take\b|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
 }
 
 function createDoctorMedicine(spokenName: string, detailText: string, index: number): DoctorMedicine {
