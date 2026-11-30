@@ -277,70 +277,196 @@ export function fallbackParseSplit(transcript: string, existing?: SplitData): Sp
   return base;
 }
 
+function escapeDoctorMedicineName(value: string): string {
+  return value.replace(/[.*+?^{}()$|[\]\\]/g, "\\$&");
+}
+
+interface DoctorMedicineMention {
+  name: string;
+  start: number;
+  end: number;
+}
+
+function findDoctorMedicineMentions(text: string): DoctorMedicineMention[] {
+  const mentions: DoctorMedicineMention[] = [];
+  for (const name of [...SAMPLE_MEDICINES].sort((a, b) => b.length - a.length)) {
+    const pattern = new RegExp("\\b" + escapeDoctorMedicineName(name) + "\\b", "gi");
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index;
+      if (start === undefined) continue;
+      mentions.push({ name, start, end: start + match[0].length });
+    }
+  }
+
+  mentions.sort((a, b) => a.start - b.start || b.end - a.end);
+  const unique: DoctorMedicineMention[] = [];
+  for (const mention of mentions) {
+    const previous = unique[unique.length - 1];
+    if (previous && mention.start < previous.end) continue;
+    unique.push(mention);
+  }
+  return unique;
+}
+
+interface DoctorMedicineDetails {
+  dose?: string;
+  frequency?: string;
+  timing?: string;
+  duration?: string;
+}
+
+function extractDoctorMedicineDetails(
+  text: string,
+  medicineName?: string,
+): DoctorMedicineDetails {
+  const details: DoctorMedicineDetails = {};
+
+  const unitDose = text.match(/\b(\d+(?:\.\d+)?\s*(?:mg|ml|mcg|g|tablets?|tabs?|capsules?|caps?))\b/i);
+  if (unitDose?.[1]) {
+    details.dose = unitDose[1].replace(/\s+/g, " ").trim();
+  } else if (medicineName) {
+    const medicineIndex = text.toLowerCase().indexOf(medicineName.toLowerCase());
+    const afterName = medicineIndex >= 0 ? text.slice(medicineIndex + medicineName.length) : "";
+    const immediateDose = afterName.match(/^\s*(?:[,;:=-]\s*)?(\d+(?:\.\d+)?)\b/);
+    if (immediateDose?.[1]) details.dose = immediateDose[1];
+  } else if (/^\s*\d+(?:\.\d+)?\s*$/.test(text)) {
+    details.dose = text.trim();
+  }
+
+  const frequency = text.match(
+    /\b(?:once|twice|thrice)\s+(?:a|per)\s+day\b|\b(?:once|twice|thrice|daily|(?:\d+)\s+times?)\s+daily\b|\b(?:once|twice|three)\s+times?\s+(?:a|per)\s+day\b|\b(?:every\s+\d+\s+hours?|every\s+day|every\s+morning|every\s+night|daily|od|bd|tds|sos)\b/i,
+  );
+  if (frequency?.[0]) details.frequency = frequency[0].replace(/\s+/g, " ").trim();
+
+  const timing = text.match(
+    /\b(?:after food|before food|after meals|before meals|with food|with meals|after breakfast|before breakfast|after lunch|before lunch|after dinner|before dinner|empty stomach|at night|bedtime|in the morning|in the evening|every morning|every evening|morning|evening)\b/i,
+  );
+  if (timing?.[0]) details.timing = timing[0].replace(/\s+/g, " ").trim();
+
+  const duration = text.match(/\bfor\s+(\d+\s*(?:days?|weeks?|months?))\b/i);
+  if (duration?.[1]) details.duration = duration[1].replace(/\s+/g, " ").trim();
+
+  return details;
+}
+
+function applyDoctorMedicineDetails(
+  medicine: DoctorMedicine,
+  details: DoctorMedicineDetails,
+): void {
+  if (!medicine.dose && details.dose) medicine.dose = details.dose;
+  if (!medicine.frequency && details.frequency) medicine.frequency = details.frequency;
+  if (!medicine.timing && details.timing) medicine.timing = details.timing;
+  if (!medicine.duration && details.duration) medicine.duration = details.duration;
+}
+
+function isDoctorMedicineDetailContinuation(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return false;
+  return /^(?:(?:and|then)\s+)?(?:take\b|dose\b|dosage\b|once\b|twice\b|thrice\b|\d+\s+times?\b|every\b|daily\b|od\b|bd\b|tds\b|sos\b|after\s+(?:food|meals|breakfast|lunch|dinner)\b|before\s+(?:food|meals|breakfast|lunch|dinner)\b|with\s+(?:food|meals)\b|empty\s+stomach\b|at\s+night\b|bedtime\b|in\s+the\s+(?:morning|evening)\b|every\s+(?:morning|evening|night)\b|for\s+\d+\s+(?:days?|weeks?|months?)\b|^\d+(?:\.\d+)?$)/i.test(clean);
+}
+
+function createDoctorMedicine(spokenName: string, detailText: string, index: number): DoctorMedicine {
+  const match = matchMedicineName(spokenName);
+  const details = extractDoctorMedicineDetails(detailText, spokenName);
+  return {
+    id: makeId("med", index),
+    spokenName,
+    matchedName: match.matchedName,
+    dose: details.dose ?? "",
+    frequency: details.frequency ?? "",
+    timing: details.timing ?? "",
+    duration: details.duration ?? "",
+    needsConfirmation: match.needsConfirmation,
+    candidates: match.candidates,
+    confirmed: !match.needsConfirmation,
+  };
+}
+
+function findUnlistedDoctorMedicine(text: string): { spokenName: string; start: number } | null {
+  const dosePattern = /\b(?!for\b|since\b|from\b|last\b|past\b|about\b|around\b|after\b|before\b)([a-zA-Z]{3,})\s+(\d+\s*(?:mg|ml|mcg|g)?)\b/i;
+  const doseMatch = text.match(dosePattern);
+  const medicationContext =
+    /(?:take\b|tablet\b|tab\b|capsule\b|medicine\b|prescribed\b|once|twice|thrice|\d+\s*times|daily|every day|after food|before food|mg\b|ml\b|mcg\b)/i.test(
+      text,
+    );
+  if (!doseMatch?.[1] || !medicationContext) return null;
+  const start = doseMatch.index ?? 0;
+  return { spokenName: doseMatch[1], start };
+}
+
 export function fallbackParseDoctor(transcript: string): DoctorNoteData {
-  const normalized = normalizeSpokenNumbers(transcript);
-  const sentences = normalized
-    .split(/\.|।|\n/)
-    .map((s) => s.trim())
+  const normalized = normalizeSpokenNumbers(transcript.trim());
+  const clauses = normalized
+    .split(/[.!?।;\n]+/)
+    .map((clause) => clause.trim())
     .filter(Boolean);
 
   const symptoms: string[] = [];
   const advice: string[] = [];
   const medicines: DoctorMedicine[] = [];
   let followUp = "";
+  let activeMedicine: DoctorMedicine | undefined;
 
-  for (let i = 0; i < sentences.length; i++) {
-    const s = sentences[i];
-    if (!s) continue;
-    const lower = s.toLowerCase();
+  for (const clause of clauses) {
+    const lower = clause.toLowerCase();
 
-    if (/(?:come back|follow[- ]?up|review|revisit|visit again|waapas|wapas)/i.test(lower)) {
-      followUp = followUp ? `${followUp}. ${s}` : s;
+    if (/(?:come back|follow[- ]?up|follow up|review|revisit|visit again|waapas|wapas|return if)/i.test(lower)) {
+      followUp = followUp ? followUp + ". " + clause : clause;
+      activeMedicine = undefined;
       continue;
     }
 
-    // Check if sentence mentions a medicine (from sample list or partial prefix like "metro" + dose)
-    const matchedSample = SAMPLE_MEDICINES.find((m) => lower.includes(m.toLowerCase()));
-    const dosePattern = /\b(?!for\b|since\b|from\b|last\b|past\b|about\b|around\b|after\b|before\b)([a-zA-Z]{3,})\s+(\d+\s*(?:mg|ml|mcg|g)?)\b/i;
-    const doseMatch = s.match(dosePattern);
-    const looksLikeMed =
-      Boolean(matchedSample) ||
-      /(?:twice|thrice|once|\d+\s*times|bd|od|tds|every day|every morning|daily|morning|evening|after food|before food|\d+\s*(?:mg|ml|mcg))/i.test(lower);
+    const mentions = findDoctorMedicineMentions(clause);
+    if (mentions.length > 0) {
+      const firstMention = mentions[0];
+      if (firstMention && firstMention.start > 0) {
+        const prefix = clause
+          .slice(0, firstMention.start)
+          .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
+          .replace(/[\s,;:]+$/g, "")
+          .trim();
+        if (prefix && !/^(?:take|start|continue|prescribed|medicine|medication)$/i.test(prefix)) {
+          symptoms.push(prefix);
+        }
+      }
 
-    if (looksLikeMed && (matchedSample || doseMatch)) {
-      const spokenName = matchedSample ?? doseMatch?.[1] ?? s.split(/\s+/)[0] ?? "";
-      const match = matchMedicineName(spokenName);
-      const doseVal = doseMatch?.[2] ?? s.match(/\b(\d+\s*(?:mg|ml|mcg|g))\b/i)?.[1] ?? "";
-      const freqMatch = s.match(/\b(every day|every morning|once daily|twice daily|three times daily|once a day|twice a day|three times a day|thrice a day|daily|od|bd|tds|sos)\b/i);
-      const timingMatch = s.match(/\b(after food|before food|after meals|before meals|at night|bedtime|morning|empty stomach)\b/i);
-      const durMatch = s.match(/\bfor\s+(\d+\s*(?:days?|weeks?|months?))\b/i);
+      for (let index = 0; index < mentions.length; index++) {
+        const mention = mentions[index];
+        if (!mention) continue;
+        const nextMention = mentions[index + 1];
+        const detailText = clause.slice(mention.start, nextMention?.start ?? clause.length);
+        const medicine = createDoctorMedicine(mention.name, detailText, medicines.length);
+        medicines.push(medicine);
+        activeMedicine = medicine;
+      }
+      continue;
+    }
 
-      medicines.push({
-        id: makeId("med", i),
-        spokenName,
-        matchedName: match.matchedName,
-        dose: doseVal,
-        frequency: freqMatch?.[1] ?? "",
-        timing: timingMatch?.[1] ?? "",
-        duration: durMatch?.[1] ?? "",
-        needsConfirmation: match.needsConfirmation,
-        candidates: match.candidates,
-        confirmed: !match.needsConfirmation,
-      });
+    const unlisted = findUnlistedDoctorMedicine(clause);
+    if (unlisted) {
+      const medicine = createDoctorMedicine(unlisted.spokenName, clause.slice(unlisted.start), medicines.length);
+      medicines.push(medicine);
+      activeMedicine = medicine;
+      continue;
+    }
+
+    if (activeMedicine && isDoctorMedicineDetailContinuation(clause)) {
+      applyDoctorMedicineDetails(activeMedicine, extractDoctorMedicineDetails(clause));
       continue;
     }
 
     if (/(?:drink|rest|avoid|water|steam|gargle|diet|hydrate|sleep|exercise)/i.test(lower)) {
-      advice.push(s);
+      advice.push(clause);
+      activeMedicine = undefined;
       continue;
     }
 
-    symptoms.push(s);
+    symptoms.push(clause);
+    activeMedicine = undefined;
   }
 
   return { symptoms, advice, medicines, followUp };
 }
-
 interface ParsedNotesActivity {
   activity: string;
   date?: string;
