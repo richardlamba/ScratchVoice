@@ -145,6 +145,13 @@ describe("ScratchVoice Acceptance Tests", () => {
     );
   });
 
+  it("Doctor keeps allergy and avoid statements separate from current medicine entries", () => {
+    const note = fallbackParseDoctor("Allergic to Ibuprofen. Avoid Paracetamol.");
+    expect(note.medicines).toHaveLength(0);
+    expect(note.symptoms).toEqual(expect.arrayContaining(["Allergic to Ibuprofen"]));
+    expect(note.advice).toEqual(expect.arrayContaining(["Avoid Paracetamol"]));
+  });
+
   it("Doctor does not create a medicine entry when no medicine was mentioned", () => {
     const note = fallbackParseDoctor("Fever for three days. Mild cough. Feeling tired.");
     expect(note.medicines).toHaveLength(0);
