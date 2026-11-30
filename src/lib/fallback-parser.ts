@@ -334,7 +334,7 @@ function extractDoctorMedicineDetails(
   }
 
   const schedulePattern =
-    /(?:in the\s+)?(?:morning|evening|afternoon|night)(?:\s+after\s+(?:breakfast|lunch|dinner|meal|meals|food))?(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:after|before)\s+(?:breakfast|lunch|dinner|meal|meals|food)(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)/gi;
+    /at\s+night|(?:in the\s+)?(?:morning|evening|afternoon|night)(?:\s+after\s+(?:breakfast|lunch|dinner|meal|meals|food))?(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:after|before)\s+(?:breakfast|lunch|dinner|meal|meals|food)(?:\s*,?\s*(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?|(?:around|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)/gi;
   const schedules = [...text.matchAll(schedulePattern)]
     .map((match) => match[0].replace(/\s+/g, " ").trim())
     .filter((value, index, values) => values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index);
