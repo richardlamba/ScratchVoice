@@ -76,6 +76,57 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(pricing.total).toBe(35);
   });
 
+  it("Doctor keeps symptoms and attaches fragmented dose, frequency, timing, and duration to the named medicine", () => {
+    const note = fallbackParseDoctor(
+      "Fever for three days. Mild cough. Paracetamol 500. Twice a day. After food. For five days. Come back if fever continues.",
+    );
+    expect(note.symptoms.map((item) => item.toLowerCase())).toEqual(
+      expect.arrayContaining(["fever for 3 days", "mild cough"]),
+    );
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "500",
+      frequency: "Twice a day",
+      timing: "After food",
+      duration: "5 days",
+    });
+    expect(note.followUp.toLowerCase()).toContain("come back");
+  });
+
+  it("Doctor separates two explicitly named medicines and keeps each nearby detail with the right name", () => {
+    const note = fallbackParseDoctor(
+      "Paracetamol 500 twice daily and Cetirizine 10 at night.",
+    );
+    expect(note.medicines).toHaveLength(2);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "500",
+      frequency: "twice daily",
+    });
+    expect(note.medicines[1]).toMatchObject({
+      spokenName: "Cetirizine",
+      dose: "10",
+      timing: "at night",
+    });
+  });
+
+  it("Doctor flags an unclear spoken medicine name instead of silently choosing one", () => {
+    const note = fallbackParseDoctor("Metro 400, three times a day after food.");
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]?.spokenName).toBe("Metro");
+    expect(note.medicines[0]?.needsConfirmation).toBe(true);
+    expect(note.medicines[0]?.candidates).toEqual(
+      expect.arrayContaining(["Metformin", "Metronidazole"]),
+    );
+  });
+
+  it("Doctor does not create a medicine entry when no medicine was mentioned", () => {
+    const note = fallbackParseDoctor("Fever for three days. Mild cough. Feeling tired.");
+    expect(note.medicines).toHaveLength(0);
+    expect(note.symptoms).toHaveLength(3);
+  });
+
   it("3b. Similar/unclear medicine name flags confirmation between Metformin and Metronidazole", () => {
     const match = matchMedicineName("Metro");
     expect(match.needsConfirmation).toBe(true);
