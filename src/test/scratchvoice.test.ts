@@ -162,9 +162,7 @@ describe("ScratchVoice Acceptance Tests", () => {
     const note = fallbackParseDoctor(
       "Cold so take Paracetamol for five days. Then for hydration take ORS for five days. Drink plenty of water and rest well.",
     );
-    expect(note.symptoms.map((item) => item.toLowerCase())).toEqual(
-      expect.arrayContaining(["cold"]),
-    );
+    expect(note.symptoms.map((item) => item.toLowerCase())).toEqual(["cold"]);
     expect(note.symptoms.join(" ").toLowerCase()).not.toContain("so take");
     expect(note.symptoms.join(" ").toLowerCase()).not.toContain("for hydration");
     expect(note.advice.map((item) => item.toLowerCase())).toEqual(
