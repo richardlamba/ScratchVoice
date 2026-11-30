@@ -462,6 +462,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
         const prefix = rawPrefix
           .replace(/^(?:(?:okay|ok|so|then|and then|also)\s*,?\s*)?(?:you\s+have|you've got|you got|has|with)\s+/i, "")
           .replace(/^(?:(?:so|then|and then|also)\s+)?(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
+          .replace(/\s*,?\s+(?:and\s+)?(?:you\s+)?should\s+(?:take|start|use|try)\b.*$/i, "")
           .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
           .replace(/^(?:(?:then|and then|also)\s+)?for\s+(?:the\s+)?hydration\s+(?:please\s+)?(?:take|use|drink)\b.*$/i, "")
           .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
