@@ -207,7 +207,7 @@ function parseSplitExpenseClause(
 function extractRawSplitExpenses(transcript: string): Array<{ person: string; item: string; amount: number }> {
   const normalized = normalizeSpokenNumbers(transcript)
     // Treat a comma immediately after "for/on" as a speech pause, not a new transaction.
-    .replace(/\\b(for|on),(?=\\s*[a-z])/gi, "$1")
+    .replace(/\b(for|on),(?=\s*[a-z])/gi, "$1")
     // ASR sometimes inserts full stops inside one thought ("AD. Paid for. 7000").
     // Join only word-separated periods; keep decimal amounts and final punctuation intact.
     .replace(/(?<=\w)\.(?=\s+\w)/g, " ")
