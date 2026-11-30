@@ -500,9 +500,9 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
     // Remove instruction fragments that trail a symptom phrase, e.g.
     // "Cold so take ..." while retaining only what was actually reported.
     const symptomText = clause
-      .replace(/\\s+(?:so|then|and then)\\s+(?:you\\s+)?(?:should\\s+)?(?:take|start|use|try)\\b.*$/i, "")
-      .replace(/^(?:then|and then|also|so)\\s+/i, "")
-      .replace(/\\s+/g, " ")
+      .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
+      .replace(/^(?:then|and then|also|so)\s+/i, "")
+      .replace(/\s+/g, " ")
       .trim();
     if (symptomText) symptoms.push(symptomText);
     activeMedicine = undefined;
