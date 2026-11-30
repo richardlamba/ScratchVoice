@@ -121,6 +121,14 @@ describe("ScratchVoice Acceptance Tests", () => {
     );
   });
 
+  it("Doctor does not mistake an advice phrase for an unlisted medicine", () => {
+    const note = fallbackParseDoctor("Drink water two times a day. Rest well.");
+    expect(note.medicines).toHaveLength(0);
+    expect(note.advice).toEqual(
+      expect.arrayContaining(["Drink water 2 times a day", "Rest well"]),
+    );
+  });
+
   it("Doctor does not create a medicine entry when no medicine was mentioned", () => {
     const note = fallbackParseDoctor("Fever for three days. Mild cough. Feeling tired.");
     expect(note.medicines).toHaveLength(0);
