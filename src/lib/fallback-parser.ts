@@ -209,6 +209,8 @@ function extractRawSplitExpenses(transcript: string): Array<{ person: string; it
     // ASR sometimes inserts full stops inside one thought ("AD. Paid for. 7000").
     // Join only word-separated periods; keep decimal amounts and final punctuation intact.
     .replace(/(?<=\w)\.(?=\s+\w)/g, " ")
+    // A short pause after "for"/"on" belongs to the same amount-first expense.
+    .replace(/\b(for|on),(?=\s*[a-z])/gi, "$1")
     .replace(/\s+/g, " ")
     .trim();
 
