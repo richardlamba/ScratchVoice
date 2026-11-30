@@ -443,8 +443,10 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
     if (mentions.length > 0) {
       const firstMention = mentions[0];
       if (firstMention && firstMention.start > 0) {
-        const prefix = clause
-          .slice(0, firstMention.start)
+        const rawPrefix = clause.slice(0, firstMention.start).trim();
+        const prefix = rawPrefix
+          .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
+          .replace(/^(?:(?:then|and then|also)\s+)?for\s+(?:the\s+)?hydration\s+(?:please\s+)?(?:take|use|drink)\b.*$/i, "")
           .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
           .replace(/[\s,;:]+$/g, "")
           .trim();
@@ -482,13 +484,27 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
       continue;
     }
 
-    if (/(?:drink|rest|avoid|water|steam|gargle|diet|hydrate|sleep|exercise)/i.test(lower)) {
-      advice.push(clause);
+    // Advice is identified by an instruction/action, not merely by a topic word.
+    // Keep the spoken wording, but remove conversational lead-ins.
+    const adviceClause = clause
+      .replace(/^(?:(?:and|then|also|so|for that|for hydration)\b[\s,:-]*)+/i, "")
+      .trim();
+    const isAdvice = /^(?:please\s+)?(?:drink|stay|keep|rest|avoid|do not|don't|try|use|apply|take|continue|stop|increase|reduce|maintain|monitor|wash|gargle|steam|sleep|eat)\b/i.test(adviceClause) ||
+      /\b(?:drink plenty|plenty of fluids|adequate fluids|keep hydrated|stay hydrated|hydration|rest well|avoid oily|avoid spicy)\b/i.test(adviceClause);
+    if (isAdvice) {
+      if (adviceClause) advice.push(adviceClause);
       activeMedicine = undefined;
       continue;
     }
 
-    symptoms.push(clause);
+    // Remove instruction fragments that trail a symptom phrase, e.g.
+    // "Cold so take ..." while retaining only what was actually reported.
+    const symptomText = clause
+      .replace(/\s+(?:so|then|and then)\s+(?:you\s+)?(?:should\s+)?(?:take|start|use|try)\b.*$/i, "")
+      .replace(/^(?:then|and then|also|so)\s+/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (symptomText) symptoms.push(symptomText);
     activeMedicine = undefined;
   }
 

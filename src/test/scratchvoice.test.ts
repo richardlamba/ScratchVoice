@@ -158,6 +158,21 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(note.symptoms).toHaveLength(3);
   });
 
+  it("Doctor removes spoken instruction fragments from symptoms and recognizes advice", () => {
+    const note = fallbackParseDoctor(
+      "Cold so take Paracetamol for five days. Then for hydration take ORS for five days. Drink plenty of water and rest well.",
+    );
+    expect(note.symptoms.map((item) => item.toLowerCase())).toEqual(["cold"]);
+    expect(note.symptoms.join(" ").toLowerCase()).not.toContain("so take");
+    expect(note.symptoms.join(" ").toLowerCase()).not.toContain("for hydration");
+    expect(note.advice.map((item) => item.toLowerCase())).toEqual(
+      expect.arrayContaining(["drink plenty of water and rest well"]),
+    );
+    expect(note.medicines.map((medicine) => medicine.spokenName)).toEqual(
+      expect.arrayContaining(["Paracetamol", "ORS"]),
+    );
+  });
+
   it("3b. Similar/unclear medicine name flags confirmation between Metformin and Metronidazole", () => {
     const match = matchMedicineName("Metro");
     expect(match.needsConfirmation).toBe(true);
