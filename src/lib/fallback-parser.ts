@@ -199,7 +199,7 @@ function extractRawSplitExpenses(transcript: string): Array<{ person: string; it
   // or the comma in a formatted amount such as 7,000.
   const nextPayer = "(?:(?:even\\s+though|although|though|while|because|since)\\s+)?[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*(?:\\s+[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*){0,2}\\s+(?:(?:only|just|also)\\s+)?(?:paid|pay|pays|paying|spent|spend|contributed|covered|got|bought|ordered|booked|ne)\\b";
   const separator = new RegExp(
-    "(?:,(?!\\s*\\d{3}\\b)|;|।)+|\\.(?=\\s|$)|\\s+\\b(?:even\\s+though|although|though)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and|aur|और|এবং)\\b(?=\\s*"+nextPayer+")",
+    "(?:,(?!\\s*\\d{3}\\b)|;|।)+|\\.(?=\\s|$)|\\s+\\b(?:even\\s+though|although|though)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and\\s+then|then|after\\s+that|afterwards|later)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and|aur|और|এবং)\\b(?=\\s*"+nextPayer+")",
     "gi"
   );
   const clauses = normalized
