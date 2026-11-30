@@ -139,6 +139,16 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(split.expenses[1]).toMatchObject({ person: "Dev", item: "snacks", amount: 250 });
   });
 
+  it("Split recovers payment details when speech recognition inserts mid-sentence full stops", () => {
+    const split = fallbackParseSplit(
+      "Rahul bought for 300 whereas. DIA gives 800 and AD. Paid for. 7000 for the cab.",
+    );
+    expect(split.expenses).toHaveLength(3);
+    expect(split.expenses[0]).toMatchObject({ person: "Rahul", item: "Expense", amount: 300 });
+    expect(split.expenses[1]).toMatchObject({ person: "DIA", item: "Expense", amount: 800 });
+    expect(split.expenses[2]).toMatchObject({ person: "AD", item: "cab", amount: 7000 });
+  });
+
   it("Split ignores leading filler words when identifying the payer", () => {
     const split = fallbackParseSplit("Um, Rahul paid 500 for lunch");
     expect(split.expenses).toHaveLength(1);
