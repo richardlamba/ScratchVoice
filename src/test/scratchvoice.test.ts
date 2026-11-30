@@ -76,6 +76,27 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(pricing.total).toBe(35);
   });
 
+  it("Doctor organizes two daily medicine schedules from one natural spoken instruction", () => {
+    const note = fallbackParseDoctor(
+      "Okay, you have a fever, and you should take Paracetamol 400 every day in the morning after breakfast, around 8:00, and then again in the evening after dinner, around 9 pm, for 5 days.",
+    );
+    expect(note.symptoms.map((item) => item.toLowerCase())).toContain("fever");
+    expect(note.medicines).toHaveLength(1);
+    expect(note.medicines[0]).toMatchObject({
+      spokenName: "Paracetamol",
+      dose: "400",
+      frequency: "Twice a day",
+      timing: expect.stringContaining("morning"),
+      duration: "5 days",
+    });
+    expect(note.medicines[0]?.timing.toLowerCase()).toContain("after breakfast");
+    expect(note.medicines[0]?.timing.toLowerCase()).toContain("evening");
+    expect(note.medicines[0]?.timing.toLowerCase()).toContain("after dinner");
+    expect(note.medicines[0]?.timing).toContain("8:00");
+    expect(note.medicines[0]?.timing.toLowerCase()).toContain("9 pm");
+    expect(note.symptoms.some((item) => /take paracetamol/i.test(item))).toBe(false);
+  });
+
   it("Doctor does not classify a leading 'so take' instruction as a symptom", () => {
     const note = fallbackParseDoctor("Fever. So take Paracetamol at 8:00 PM for 4 days.");
     expect(note.symptoms).toEqual(["Fever"]);
