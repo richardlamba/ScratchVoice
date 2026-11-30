@@ -103,11 +103,11 @@ function parseSplitExpenseClause(
 
   const number = "((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)";
   const currency = "(?:₹\\s*|rs\\.?\\s*|inr\\s*|rupees?\\s*)?";
-  const paymentVerb = "(?:paid|pay|pays|paying|spent|spend|contributed|covered|gave|transferred|sent|put\\s+in|chipped\\s+in)";
+  const paymentVerb = "(?:paid|pay|pays|paying|spent|spend|contributed|covered|gave|give|gives|given|bought|buy|buys|transferred|sent|put\\s+in|chipped\\s+in)";
 
   // English: "Amira only paid 700 for the cab" / "Rahul spent ₹500 on snacks".
   const paidForMatch = clause.match(new RegExp(
-    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?"+currency+number+"\\s+(?:for|on|towards?|toward)\\s+(.+)$",
+    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?(?:for\\s+)?"+currency+number+"\\s+(?:for|on|towards?|toward)\\s+(.+)$",
     "i"
   ));
   if (paidForMatch?.[1] && paidForMatch[2] && paidForMatch[3]) {
@@ -179,7 +179,7 @@ function parseSplitExpenseClause(
 
   // A payer and amount can still be recorded when the item was not spoken.
   const amountOnlyMatch = clause.match(new RegExp(
-    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?"+currency+number+"$",
+    "^(.+?)\\s+(?:(?:only|just|also)\\s+)?"+paymentVerb+"\\s+(?:(?:only|just)\\s+)?(?:for\\s+)?"+currency+number+"$",
     "i"
   ));
   if (amountOnlyMatch?.[1] && amountOnlyMatch[2]) {
@@ -192,14 +192,19 @@ function parseSplitExpenseClause(
 }
 
 function extractRawSplitExpenses(transcript: string): Array<{ person: string; item: string; amount: number }> {
-  const normalized = normalizeSpokenNumbers(transcript);
+  const normalized = normalizeSpokenNumbers(transcript)
+    // ASR sometimes inserts full stops inside one thought ("AD. Paid for. 7000").
+    // Join only word-separated periods; keep decimal amounts and final punctuation intact.
+    .replace(/(?<=\w)\.(?=\s+\w)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
   // Split at punctuation, explicit "even though" transitions, or a conjunction
   // followed by another payer/payment verb. Do not split "and" inside an item
   // or the comma in a formatted amount such as 7,000.
-  const nextPayer = "(?:(?:even\\s+though|although|though|while|because|since)\\s+)?[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*(?:\\s+[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*){0,2}\\s+(?:(?:only|just|also)\\s+)?(?:paid|pay|pays|paying|spent|spend|contributed|covered|got|bought|ordered|booked|ne)\\b";
+  const nextPayer = "(?:(?:even\\s+though|although|though|while|because|since|whereas)\\s+)?[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*(?:\\s+[a-z\\u0900-\\u097f\\u0980-\\u09ff][a-z\\u0900-\\u097f\\u0980-\\u09ff'-]*){0,2}\\s+(?:(?:only|just|also)\\s+)?(?:paid|pay|pays|paying|spent|spend|contributed|covered|gave|give|gives|given|bought|buy|buys|got|ordered|booked|ne)\\b";
   const separator = new RegExp(
-    "(?:,(?!\\s*\\d{3}\\b)|;|।)+|\\.(?=\\s|$)|\\s+\\b(?:even\\s+though|although|though)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and\\s+then|then|after\\s+that|afterwards|later)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and|aur|और|এবং)\\b(?=\\s*"+nextPayer+")",
+    "(?:,(?!\\s*\\d{3}\\b)|;|।)+|\\.(?=\\s|$)|\\s+\\b(?:even\\s+though|although|though|whereas)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and\\s+then|then|after\\s+that|afterwards|later)\\b(?=\\s*"+nextPayer+")|\\s+\\b(?:and|aur|और|এবং)\\b(?=\\s*"+nextPayer+")",
     "gi"
   );
   const clauses = normalized
