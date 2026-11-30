@@ -306,6 +306,7 @@ function cleanNoteActivity(segment: string, dateRaw?: string, timeRaw?: string):
     .replace(/^(?:remind\s+me\s+to|don't\s+forget\s+to|dont\s+forget\s+to|make\s+sure\s+to)\s+/i, "")
     .replace(/^(?:a|an|the)\s+/i, "")
     .replace(/^(?:for)\s+/i, "")
+    .replace(/^go\s+to\s+for\s+(.+)$/i, "$1")
     .replace(/^[,;:\s]+|[,;:\s]+$/g, "")
     .replace(/[.!?]+$/g, "")
     .replace(/\s+/g, " ")
