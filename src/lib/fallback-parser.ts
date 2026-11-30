@@ -349,6 +349,13 @@ function extractDoctorMedicineDetails(
   return details;
 }
 
+function isDoctorMedicationDosePreface(text: string): boolean {
+  const clean = text
+    .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
+    .trim();
+  return /^\d+(?:\.\d+)?\s*(?:mg|ml|mcg|g|tablets?|tabs?|capsules?|caps?)?\s*(?:of)?$/i.test(clean);
+}
+
 function applyDoctorMedicineDetails(
   medicine: DoctorMedicine,
   details: DoctorMedicineDetails,
@@ -429,7 +436,11 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
           .replace(/^(?:take|start|continue|prescribed|medicine|medication)\s+/i, "")
           .replace(/[\s,;:]+$/g, "")
           .trim();
-        if (prefix && !/^(?:take|start|continue|prescribed|medicine|medication)$/i.test(prefix)) {
+        if (
+          prefix &&
+          !/^(?:take|start|continue|prescribed|medicine|medication)$/i.test(prefix) &&
+          !isDoctorMedicationDosePreface(prefix)
+        ) {
           symptoms.push(prefix);
         }
       }
@@ -438,7 +449,7 @@ export function fallbackParseDoctor(transcript: string): DoctorNoteData {
         const mention = mentions[index];
         if (!mention) continue;
         const nextMention = mentions[index + 1];
-        const detailText = clause.slice(mention.start, nextMention?.start ?? clause.length);
+        const detailText = clause.slice(index === 0 ? 0 : mention.start, nextMention?.start ?? clause.length);
         const medicine = createDoctorMedicine(mention.name, detailText, medicines.length);
         medicines.push(medicine);
         activeMedicine = medicine;
