@@ -296,6 +296,7 @@ function cleanNoteActivity(segment: string, dateRaw?: string, timeRaw?: string):
   let activity = segment;
   if (dateRaw) activity = activity.replace(dateRaw, " ");
   if (timeRaw) activity = activity.replace(timeRaw, " ");
+  activity = activity.trimStart();
 
   activity = activity
     .replace(/^(?:(?:um+|uh+|erm+|hmm+|ah+|well)\b[\s,]*)+/i, "")
