@@ -117,6 +117,15 @@ describe("ScratchVoice Acceptance Tests", () => {
     expect(notes.body).toBe("");
   });
 
+  it("Notes separates multiple scheduled activities spoken in one sentence", () => {
+    const notes = fallbackParseNotes(
+      "Go to today at 3:00 PM for swimming and then tomorrow maybe 5:00 o'clock movie",
+    );
+    expect(notes.todos).toHaveLength(2);
+    expect(notes.todos[0]?.text).toBe("Swimming — Today, 3:00 PM");
+    expect(notes.todos[1]?.text).toBe("Movie — Tomorrow, 5:00, tentative");
+  });
+
   it("Notes recognizes reminder phrasing without inventing a time", () => {
     const notes = fallbackParseNotes("Remind me to call Priya.");
     expect(notes.todos).toHaveLength(1);
